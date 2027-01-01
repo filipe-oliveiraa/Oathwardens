@@ -2,6 +2,8 @@
 
 A two-player online co-op tower defence for the browser. You each command a hero, build towers, and combine elements on the road: oil and fire, water and lightning, poison and a spark.
 
+**[Play it in your browser](https://filipe-oliveiraa.github.io/Oathwardens/)**
+
 ![A battle with an electrified road and a detonation](docs/battle.jpg)
 
 One level, 20 waves, two bosses, three difficulties. You can also play alone.
