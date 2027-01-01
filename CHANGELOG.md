@@ -4,6 +4,8 @@ What changed and why, newest first. Each entry names the reason, so a later chan
 
 ## Unreleased
 
+## 0.4.0 (2027-01-01)
+
 Protocol 3.
 
 ### Map
