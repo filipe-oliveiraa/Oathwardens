@@ -1,16 +1,23 @@
-name: Test and deploy
+# Every push to main is tested. When package.json holds a version that is not released yet,
+# the same run also publishes it: live site, tag, and a GitHub release with patch notes.
+name: Test and release
 on:
   push:
     branches: [main]
-  workflow_dispatch:
+  pull_request:
+  workflow_dispatch: # publishes the current version again
 permissions:
   contents: read
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      new: ${{ steps.version.outputs.new }}
+      publish: ${{ steps.version.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,11 +27,26 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v3
+      - id: version
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          new=true
+          git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null && new=false
+          publish=$new
+          [ "$EVENT" = workflow_dispatch ] && publish=true
+          [ "$EVENT" = pull_request ] && publish=false
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+      - if: steps.version.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@v3
         with:
           path: dist
   deploy:
-    needs: build
+    needs: test
+    if: needs.test.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -35,3 +57,24 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+  release:
+    needs: [test, deploy]
+    if: needs.test.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.test.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: |
+          cp dist/index.html "Oathwardens-$VERSION.html"
+          node tools/release.mjs --notes "$VERSION" > notes.md
+          gh release create "v$VERSION" "Oathwardens-$VERSION.html" --target "$GITHUB_SHA" --title "Oathwardens $VERSION" --notes-file notes.md

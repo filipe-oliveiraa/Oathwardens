@@ -24,6 +24,7 @@
       <button id="solo" class="btn">Play alone</button>
       <button id="howto" class="link">How combos work</button>
     </div>
+    <p id="news"><span id="version"></span> <a href="https://github.com/filipe-oliveiraa/Oathwardens/releases" target="_blank" rel="noopener">What's new</a></p>
   </div>
 </section>
 
@@ -75,10 +76,11 @@
 <div id="pause" class="veil" hidden><div class="sheet small"><h2 id="pauseWho">Paused</h2>
   <label>Sound <input type="range" id="vSound" min="0" max="1" step="0.05"></label>
   <label>Music <input type="range" id="vMusic" min="0" max="1" step="0.05"></label>
+  <label class="ck"><input type="checkbox" id="vMute"> Play music</label>
   <label>Screen shake <input type="range" id="vShake" min="0" max="1" step="0.1"></label>
   <label class="ck"><input type="checkbox" id="vCalm"> Calm effects, no shake</label>
   <label class="ck"><input type="checkbox" id="vLow"> Simple graphics, runs faster</label>
-  <p class="note">Right-click moves your hero. Q, W, E cast. 1 to 6 build. Z and X upgrade. F pings the map. H sends a heart. G gifts gold. Mouse wheel zooms.</p>
+  <p class="note">Right-click moves your hero. Q, W, E cast. 1 to 6 build. Z and X upgrade. F pings the map. H sends a heart. M turns music on or off. G gifts gold. Mouse wheel zooms.</p>
   <div class="row"><button id="leave" class="btn">Leave battle</button><button id="codexPause" class="btn">Codex</button><button id="resume" class="btn main">Resume</button></div></div></div>
 
 <div id="end" class="veil" hidden><div class="sheet small"><h2 id="endTitle"></h2><p id="endText"></p><div id="stats"></div><div class="row"><button id="endLeave" class="btn">Main menu</button><button id="again" class="btn">New battle</button><button id="retry" class="btn main">Retry this wave</button></div></div></div>

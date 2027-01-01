@@ -27,10 +27,12 @@ flowchart LR
 | `src/session.js` | `HostSession` runs the rules. `GuestSession` follows them |
 | `src/net.js` | Room codes, connection, heartbeat, error messages |
 | `src/render/world.js` | Scene, camera, and turning events into effects |
-| `src/render/models.js`, `surface.js`, `fx.js` | Models from simple shapes, the road shader, particles |
+| `src/render/actors.js` | Animated characters, from `characters.bin` and `characters.json` |
+| `src/render/models.js`, `surface.js`, `fx.js` | Towers and scenery from simple shapes, the road shader, particles |
 | `src/ui/ui.js` | Battle interface and input |
 | `src/main.js` | Menus, rooms and settings. Connects everything |
-| `src/audio.js` | Sound and music, synthesised in the browser |
+| `src/audio.js` | Sound effects and the score, synthesised in the browser |
+| `tools/bake_characters.py` | Builds the character files from the KayKit packs |
 | `tools/build.mjs` | Bundles code, styles and fonts into one HTML file |
 
 ## The simulation
@@ -48,6 +50,23 @@ flowchart LR
 All state lives in `sim.s` as plain JSON. That is how **Retry this wave** works: the state is saved as text when a wave starts. The same seed and commands always give the same battle, so bots and tests are repeatable.
 
 Surfaces are not free shapes. The road is split into cells one unit long, and each cell holds one surface at most. This keeps the rules fast and a snapshot small: the whole road is one short string.
+
+## Characters
+
+`tools/bake_characters.py` takes rigged KayKit models, changes their proportions, recolours them, adds weapons and our own pieces, and samples the animations the game uses. Spiders and wings are built in the script. The results are committed, so a normal build does not need Python.
+
+Each kind of character is one mesh, drawn once per copy by the graphics card. `Actors` stores every animation frame as bone positions in a small texture, and each copy says which frame it shows. The processor does no animation work, so a hundred enemies cost about the same as one.
+
+| Clip | Used for |
+|---|---|
+| `move` | Walking. Driven by distance walked, so feet do not slide and a stunned enemy freezes |
+| `die` | Played by a corpse after the enemy is gone from the rules |
+| `act` | Hero attacks, and a boss raising its bell |
+| `idle`, `ult` | Heroes only |
+
+## Music
+
+The score in `src/audio.js` is original and written as data: chords and tunes as note numbers. There are three pieces, for preparing, battle and boss. A change takes effect on the next bar. Notes are scheduled about a second ahead, so a slow frame never causes a gap.
 
 ## Online play
 
@@ -99,10 +118,12 @@ Raise `PROTOCOL` in `src/sim/data.js` whenever snapshots, commands or balance nu
 | The host owns the battle | One source of truth, no server to pay for | The battle ends if the host leaves, and the guest feels a small delay |
 | Full snapshots instead of changes only | A lost connection heals itself, and rejoining is trivial | More data per second |
 | One HTML file | Works by double-click and can be sent as a file | The whole game downloads again on every update |
-| Models, sound and effects made in code | No asset pipeline, small download | Less detail than hand-made art |
+| Characters from a CC0 pack, restyled by a script | Real animation without an artist, and a consistent look | 2.5 MB of the 3.4 MB page |
+| Towers, effects, sound and music made in code | Small, and easy to change | Less detail than hand-made art |
 | The rules know nothing about graphics | Bots can play hundreds of battles in seconds | Every visual effect needs an event |
 
 Two implementation notes that are easy to undo by accident:
 
 - A Web Worker keeps time for the host, so the battle continues when the host's tab is in the background.
+- The snapshot that removes a dead enemy arrives together with its death event. `World` keeps the fallen in `gone` for a second so effects know where they were.
 - The top and bottom bars are slightly transparent. With fully opaque bars, Chromium can hide the wrong strip of the canvas.

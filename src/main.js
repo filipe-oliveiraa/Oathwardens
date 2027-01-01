@@ -7,7 +7,7 @@ import { Sim } from './sim/sim.js';
 import { HEROES, HERO_KEYS, DIFFICULTY, TICK } from './sim/data.js';
 
 const $ = (id) => document.getElementById(id);
-const DEF = { name: '', sound: 0.7, music: 0.5, shake: 1, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, quality: 'high', hero: 'witch' };
+const DEF = { name: '', sound: 0.7, music: 0.4, mute: false, shake: 1, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, quality: 'high', hero: 'witch' };
 let set = { ...DEF }; try { set = { ...DEF, ...JSON.parse(localStorage.getItem('oathwardens') || '{}') }; } catch {}
 const save = () => { try { localStorage.setItem('oathwardens', JSON.stringify(set)); } catch {} };
 const quality = new URLSearchParams(location.search).get('q'); if (quality) set.quality = quality;
@@ -107,7 +107,7 @@ function join(code) {
 
 // ------------------------------------------------------------ wiring
 const named = (f) => () => { audio.unlock(); set.name = cleanName($('name').value); save(); f(); };
-$('name').value = set.name;
+$('name').value = set.name; $('version').textContent = `Version ${VERSION}`;
 $('solo').onclick = named(() => { openLobby('solo'); drawLobby(); }); $('host').onclick = named(host); $('joinBtn').onclick = named(() => { show('join'); $('joinCode').focus(); });
 $('joinForm').onsubmit = (e) => { e.preventDefault(); const c = cleanCode($('joinCode').value); if (c.length < 5) { $('joinNote').textContent = 'The code has five characters.'; return; } join(c); };
 for (const b of document.querySelectorAll('.back')) b.onclick = () => { if (link) link.close(); link = null; lobby = null; show('title'); };
@@ -127,6 +127,7 @@ for (const [id, k] of [['vSound', 'sound'], ['vMusic', 'music'], ['vShake', 'sha
 $('vCalm').checked = set.calm; $('vCalm').onchange = (e) => { set.calm = e.target.checked; applySettings(); }; $('vLow').checked = set.quality === 'low'; $('vLow').onchange = (e) => { set.quality = e.target.checked ? 'low' : 'high'; applySettings(); };
 addEventListener('beforeunload', (e) => { if (session && role !== 'guest' && session.sim.s.wave > 0 && !['won', 'lost'].includes(session.sim.s.phase)) e.preventDefault(); });
 
+ui.onSettings = () => { $('vMute').checked = !set.mute; audio.volume(); save(); }; $('vMute').checked = !set.mute; $('vMute').onchange = (e) => { set.mute = !e.target.checked; ui.onSettings(); };
 applySettings(); startDemo(); show('title');
 const invite = cleanCode(location.hash.slice(1)); if (invite.length === 5) { $('joinCode').value = invite; $('invited').hidden = false; $('joinBtn').textContent = 'Join room ' + invite; $('joinBtn').onclick = named(() => { show('join'); join(invite); }); }
 let prev = performance.now(), slow = 0;

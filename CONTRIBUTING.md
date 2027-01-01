@@ -15,11 +15,23 @@ Introduce a new enemy alone before mixing it with others.
 ## Add an enemy
 
 1. Add it to `ENEMIES` in `src/sim/data.js`.
-2. Add a model with the same key to `ENEMY_MODELS` in `src/render/models.js`. Models face +x.
-3. Add its colour to the `die` event in `src/render/world.js`.
-4. Use it in `WAVES`.
+2. Add a character with the same key in `tools/bake_characters.py` and [rebuild the characters](#change-a-character). Use `face='x'`.
+3. Add its height to `TALL` and its step length to `STRIDE` in `src/render/actors.js`.
+4. Add its colour to the `die` event in `src/render/world.js`.
+5. Use it in `WAVES`.
 
 The wave preview and the codex pick it up by themselves.
+
+## Change a character
+
+You need Python 3 with numpy and Pillow, and the two KayKit packs. The commands to fetch them are at the top of the script.
+
+```bash
+python3 tools/bake_characters.py path/to/packs
+npm run build
+```
+
+In `build()`, `body` sets the proportions, `color` recolours by hue, `props` adds weapons from the packs, and `extra` adds simple shapes. Commit the script together with `characters.bin` and `characters.json`.
 
 ## Add a tower
 
@@ -42,5 +54,7 @@ npm test
 npm run build
 npm run test:online
 ```
+
+Add your change to **Unreleased** in the [changelog](CHANGELOG.md). Players get it with the next [release](docs/releasing.md).
 
 After a balance change, also follow the [tuning steps](docs/balance.md#how-to-tune).

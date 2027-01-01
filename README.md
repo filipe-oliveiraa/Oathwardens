@@ -4,7 +4,7 @@ A two-player online co-op tower defence for the browser. You each command a hero
 
 **[Play it in your browser](https://filipe-oliveiraa.github.io/Oathwardens/)**
 
-![A battle with an electrified road and a detonation](docs/battle.jpg)
+![The final wave: the Hollow King and his skeletons, with a poison puddle exploding](docs/battle.jpg)
 
 One level, 20 waves, two bosses, three difficulties. You can also play alone.
 
@@ -31,6 +31,7 @@ To play together, one of you picks **Host a game for two** and shares the five-l
 | Q, W, E, then click | Cast a skill. Press the key twice to cast at the cursor |
 | Space | Ready for the next wave. During a wave, change speed |
 | G, F, H | Gift 50 gold, ping the map, send a heart |
+| M | Music on or off. Volume is in the pause menu |
 | C | Codex: combos and enemies |
 | Esc | Cancel, or pause for both players |
 | Mouse wheel | Zoom |
@@ -44,14 +45,15 @@ To play together, one of you picks **Host a game for two** and shares the five-l
 | `npm test` | Tests the rules, hostile input and balance targets |
 | `npm run balance 24` | Bots play 24 battles per strategy and print win rates |
 | `npm run test:online` | Two real browsers play together through a local matchmaking server |
+| `npm run release -- minor` | Prepares a [release](docs/releasing.md) |
 | `npm run test:play` | A bot plays a whole battle with real clicks and keys |
 
-The last two need a Chromium browser: run `npx playwright install chromium`, or set `CHROME` to the path of one you have. Build first, because they test `dist/index.html`.
+The browser tests and the release need a Chromium browser: run `npx playwright install chromium`, or set `CHROME` to the path of one you have. Build first, because they use `dist/index.html`.
 
 ## Publish on GitHub Pages
 
 1. In the repository, open **Settings > Pages** and set **Source** to **GitHub Actions**.
-2. Push to `main`, or run **Test and deploy** from the Actions tab.
+2. Publish a [release](docs/releasing.md).
 
 Private repositories need a paid GitHub plan for Pages. Once the game has a web address, the host gets an invite link that fills in the room code.
 
@@ -70,7 +72,11 @@ Private repositories need a paid GitHub plan for Pages. Once the game has a web 
 - [Architecture](docs/architecture.md): how the code fits together and how online play works
 - [Balance guide](docs/balance.md): the design rules, targets and how to tune the numbers
 - [Contributing](CONTRIBUTING.md): how to add a tower, an enemy or a wave
+- [Releasing](docs/releasing.md): versions, patch notes and publishing
+- [Changelog](CHANGELOG.md): what changed and why
 
-## Licences of bundled parts
+## Credits and licences
+
+Most characters are based on the [Adventurers](https://kaylousberg.itch.io/kaykit-adventurers) and [Skeletons](https://kaylousberg.itch.io/kaykit-skeletons) packs by Kay Lousberg, released under CC0. We changed their proportions, colours and equipment. The music is original.
 
 three.js and PeerJS use the MIT licence. The fonts Grenze Gotisch and Alegreya Sans use the SIL Open Font License.

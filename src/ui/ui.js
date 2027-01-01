@@ -75,6 +75,7 @@ export class UI {
       const i = 'qwe'.indexOf(k); if (i >= 0) return this.aim(i);
       if (k === ' ') { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); if (this.snap.ph === 'build') this.send({ c: 'ready' }); else this.send({ c: 'speed' }); }
       else if (k === 'g') this.gift(); else if (k === 'c') this.codex(); else if (k === 'f') this.send({ c: 'ping', x: this.mouse.x, z: this.mouse.z });
+      else if (k === 'm') { this.set.mute = !this.set.mute; this.onSettings?.(); this.toast(this.set.mute ? 'Music off' : 'Music on'); }
       else if (k === 'h') this.send({ c: 'emote', i: 0 }); else if (k === 'z' || k === 'x') this.upgrade(k === 'z' ? 0 : 1);
     });
   }
@@ -90,7 +91,7 @@ export class UI {
     $('emotes').hidden = !ally; $('bar').style.setProperty('--pc', PLAYER_COLORS[this.me]);
     const wkey = s.ph + s.w; if (wkey !== this.wkey || first) { this.wkey = wkey; this.preview(s); }
     for (const k of TOWER_KEYS) { const c = this.cost(k), b = $('card-' + k); b.classList.toggle('poor', me.g < c); b.classList.toggle('on', !!(this.mode && this.mode.k === k)); const q = b.querySelector('.price'); if (q.textContent !== String(c)) q.textContent = c; }
-    if (!this.skills) { this.skills = HEROES[me.h].skills.map((k, i) => { const b = h('button', { class: 'skill', onclick: () => this.aim(i) }, h('span', { class: 'ic', icon: me.h + i }), h('kbd', {}, 'QWE'[i]), h('span', { class: 'cool' }), h('span', { class: 'sec' })); b.setAttribute('aria-label', k.name); b.style.setProperty('--hc', HEROES[me.h].color); this.hover(b, () => [k.name, `${k.cd} s cooldown`, k.text, i === 2 && this.snap.lv < ULT_LEVEL ? `Unlocks at hero level ${ULT_LEVEL}.` : 'Press the key, then click. Press twice to cast at the cursor.']); return b; }); $('skills').replaceChildren(...this.skills); $('face').src = this.pics.hero[me.h]; }
+    if (!this.skills) { this.skills = HEROES[me.h].skills.map((k, i) => { const b = h('button', { class: 'skill', onclick: () => this.aim(i) }, h('span', { class: 'ic', icon: me.h + i }), h('kbd', {}, 'QWE'[i]), h('span', { class: 'cool' }), h('span', { class: 'sec' })); b.setAttribute('aria-label', k.name); b.style.setProperty('--hc', HEROES[me.h].color); this.hover(b, () => [k.name, `${k.cd} s cooldown`, k.text, i === 2 && this.snap.lv < ULT_LEVEL ? `Unlocks at hero level ${ULT_LEVEL}.` : 'Press the key, then click. Press twice to cast at the cursor.']); return b; }); $('skills').replaceChildren(...this.skills); $('face').src = this.pics.face[me.h]; }
     T('level', `Level ${s.lv}`);
     this.skills.forEach((b, i) => { const cd = HEROES[me.h].skills[i].cd, lock = i === 2 && s.lv < ULT_LEVEL; b.querySelector('.cool').style.transform = `scaleY(${lock ? 1 : me.c[i] / cd})`; const q = b.querySelector('.sec'), v = lock ? 'Lv ' + ULT_LEVEL : me.c[i] > 0 ? String(Math.ceil(me.c[i])) : ''; if (q.textContent !== v) q.textContent = v; b.classList.toggle('on', !!(this.mode && this.mode.type === 'aim' && this.mode.n === i)); b.classList.toggle('up', !lock && me.c[i] <= 0); });
     const rd = $('ready'); rd.disabled = s.ph !== 'build'; rd.classList.toggle('wait', !!me.r);
@@ -137,7 +138,7 @@ export class UI {
   }
   event(e) {
     const [k, ...a] = e, s = this.snap; if (!s) return;
-    if (k === 'wave') { const w = WAVES[a[0] - 1], b = w.find((g) => ENEMIES[g[0]].boss); this.banner(`Wave ${a[0]}`, b ? ENEMIES[b[0]].name : ''); this.audio.play(b ? 'bell' : 'wave'); this.audio.battle = true; }
+    if (k === 'wave') { const w = WAVES[a[0] - 1], b = w.find((g) => ENEMIES[g[0]].boss); this.banner(`Wave ${a[0]}`, b ? ENEMIES[b[0]].name : ''); this.audio.play(b ? 'bell' : 'wave'); this.audio.boss = !!b; this.audio.battle = true; }
     if (k === 'clear') { this.audio.play('clear'); this.audio.battle = false; this.toast(`Wave cleared. +${a[1]} gold`); }
     if (k === 'combo') this.comboSeen = true;
     if (k === 'won' || k === 'lost') { this.audio.battle = false; this.audio.play(k); } if (k === 'retry') { this.banner('Once more', 'The wave begins again when you are ready'); }

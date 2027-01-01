@@ -5,12 +5,14 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { PATH, PATH_LEN, BLOCKERS, BOUNDS, CELL_POS, pathPos, distToPath } from '../sim/map.js';
 import { ENEMIES, ENEMY_KEYS, TOWER_KEYS, HEROES, towerStats } from '../sim/data.js';
-import { ENEMY_MODELS, HERO_MODELS, PROPS, towerModel } from './models.js';
+import { PROPS, towerModel } from './models.js';
+import { Actors, TALL, STRIDE } from './actors.js';
 import { makeSurface } from './surface.js';
 import { FX } from './fx.js';
 
 export const PLAYER_COLORS = ['#ffb347', '#5fe0d0'];
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const now0 = (w) => w.time;
 const hash = (n) => { const s = Math.sin(n * 91.7) * 4375.85; return s - Math.floor(s); };
 const MAXE = 220, UP = V(0, 1, 0);
 
@@ -109,12 +111,12 @@ export class World {
   buildActors() {
     this.em = {};
     for (const k of ENEMY_KEYS) {
-      const im = new THREE.InstancedMesh(ENEMY_MODELS[k](), this.mat, ENEMIES[k].boss ? 2 : MAXE);
-      im.castShadow = true; im.frustumCulled = false; im.count = 0; im.setColorAt(0, new THREE.Color(1, 1, 1)); this.em[k] = im; this.scene.add(im);
+      const im = new Actors(k, ENEMIES[k].boss ? 4 : MAXE);
+      im.count = 0; im.setColorAt(0, new THREE.Color(1, 1, 1)); this.em[k] = im; this.scene.add(im);
     }
     this.bars = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ depthTest: false, transparent: true, toneMapped: false }), 1000);
     this.bars.frustumCulled = false; this.bars.renderOrder = 8; this.bars.count = 0; this.bars.setColorAt(0, new THREE.Color(1, 1, 1)); this.scene.add(this.bars);
-    this.enemies = new Map(); this.towers = new Map(); this.heroes = [];
+    this.gone = new Map(); this.corpses = []; this.enemies = new Map(); this.towers = new Map(); this.heroes = [];
     const disc = (c, a) => { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: a, depthWrite: false, toneMapped: false })); m.renderOrder = 2; m.position.y = 0.09; m.visible = false; this.scene.add(m);
       const rim = new THREE.Mesh(new THREE.RingGeometry(0.975, 1, 72).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false })); rim.renderOrder = 2; m.add(rim); m.rim = rim; return m; };
     this.rangeDisc = disc('#fff3c4', 0.13); this.aimDisc = disc('#ff9a4d', 0.22);
@@ -127,7 +129,7 @@ export class World {
   // ------------------------------------------------------------ snapshots
   reset() {
     for (const t of this.towers.values()) this.scene.remove(t.g);
-    this.towers.clear(); this.enemies.clear();
+    this.towers.clear(); this.enemies.clear(); this.gone.clear(); this.corpses = [];
     for (const h of this.heroes) this.scene.remove(h.g);
     this.heroes = []; this.snap = null;
   }
@@ -141,7 +143,9 @@ export class World {
       if (hp < e.hp - 0.004) e.flash = Math.min(1, e.flash + 0.3 + (e.hp - hp) * 2);
       Object.assign(e, { from: e.shown, to: d, t0: now, dur: gap, hp, pa, ma, st });
     }
-    for (const id of this.enemies.keys()) if (!seen.has(id)) this.enemies.delete(id);
+    // Keep the fallen for a moment: their death event and late arrows still need to know where they were.
+    for (const [id, e] of this.enemies) if (!seen.has(id)) { this.enemies.delete(id); e.left = now; this.gone.set(id, e); }
+    for (const [id, e] of this.gone) if (now - e.left > 1) this.gone.delete(id);
     const ts = new Set();
     for (const a of s.t) {
       const [id, k, owner, x, z, u0, u1, , , , fl] = a; ts.add(id);
@@ -164,15 +168,15 @@ export class World {
       if (!h || h.k !== p.h) {
         if (h) this.scene.remove(h.g);
         h = this.heroes[i] = { k: p.h, x: p.x, z: p.z, f: 0, lunge: 0, walk: 0 }; h.g = new THREE.Group();
-        h.m = new THREE.Mesh(HERO_MODELS[p.h](), this.mat); h.m.castShadow = true;
+        h.m = new Actors(p.h, 1); h.m.setMatrixAt(0, new THREE.Matrix4()); h.m.pose(0, 'idle', 0);
         const ring = new THREE.Mesh(new THREE.RingGeometry(0.52, 0.64, i ? 6 : 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: PLAYER_COLORS[i], toneMapped: false, transparent: true, depthWrite: false })); ring.position.y = 0.1; ring.renderOrder = 4;
-        h.g.add(h.m, ring); h.g.scale.setScalar(1.12); this.scene.add(h.g);
+        h.g.add(h.m, ring); h.g.scale.setScalar(1.05); this.scene.add(h.g);
       }
       Object.assign(h, { fx: h.x, fz: h.z, tx: p.x, tz: p.z, tf: p.f, t0: now, dur: gap });
     });
   }
 
-  enemyPos(id) { const e = this.enemies.get(id); return e && e.px !== undefined ? V(e.px, e.py + 0.6 * ENEMIES[e.k].size, e.pz) : null; }
+  enemyPos(id) { const e = this.enemies.get(id) || this.gone.get(id); return e && e.px !== undefined ? V(e.px, e.py + 0.6 * ENEMIES[e.k].size, e.pz) : null; }
   muzzle(t) { return V(t.x, t.def.y + 0.25, t.z); }
 
   // ------------------------------------------------------------ events become effects
@@ -191,10 +195,10 @@ export class World {
       case 'bolt': { const t = a[0] ? tw(a[0]) : null; let from = t ? V(t.x, t.def.y + 0.2, t.z) : V(a[1], 1.5, a[2]); if (t) t.kick = 1;
         a[3].forEach((id) => { const p = this.enemyPos(id); if (!p) return; fx.bolt(from, p); fx.burst(p.x, p.y, p.z, 3, { color: '#bcd0ff', speed: 3, life: 0.2, size: 0.22, add: 1, glow: 1.5 }); from = p; }); audio.play('bolt', from.x, 0.6); break; }
       case 'slam': { const t = tw(a[0]); if (!t) break; t.kick = 1; fx.ring(t.x, t.z, a[1], '#e6d5a8', 0.4); fx.burst(t.x, 0.15, t.z, 12, { color: '#b9a077', speed: 5, life: 0.5, size: 0.6, end: 1, alpha: 0.5, lift: 0.1, drag: 4, spread: 1 }); audio.play('slam', t.x, 0.55); break; }
-      case 'zap': { const h = this.heroes[a[0]], p = this.enemyPos(a[1]); if (!h || !p) break; h.lunge = 1; const c = HEROES[h.k].color;
+      case 'zap': { const h = this.heroes[a[0]], p = this.enemyPos(a[1]); if (!h || !p) break; h.act = ['act', now0(this), 1.7]; const c = HEROES[h.k].color;
         if (h.k === 'knight') { fx.burst(p.x, p.y, p.z, 5, { color: '#fff3d0', speed: 4, life: 0.2, size: 0.24, add: 1 }); audio.play('hit', p.x, 0.35); }
         else { const m = new THREE.Mesh(this.shots.orb, this.shotMat[{ witch: 'fire', storm: 'water', frost: 'ice' }[h.k]]); m.scale.setScalar(0.7); const o = V(h.x, 1.4, h.z); m.position.copy(o); fx.fly(m, o, () => this.enemyPos(a[1]), 0.16, 0.1, null, (q) => fx.burst(q.x, q.y, q.z, 4, { color: c, speed: 2.6, life: 0.25, size: 0.25, add: 1 })); } break; }
-      case 'die': { const E = this.enemies.get(a[0]); if (!E || E.px === undefined) break; const S = ENEMIES[a[1]], big = S.boss ? 60 : S.size > 1.4 ? 22 : 9; const col = { husk: '#a3ad78', imp: '#ff7a3c', bone: '#e9dfc4', hex: '#b57bff', garg: '#9fb0b8', brood: '#d8678f', spawn: '#d8678f', shaman: '#6dffa8', ogre: '#b0926c', bell: '#ffce6a', king: '#7dffdd' }[a[1]];
+      case 'die': { const E = this.gone.get(a[0]) || this.enemies.get(a[0]); if (!E || E.px === undefined) break; if (this.corpses.length < 60) this.corpses.push({ e: E, t: 0 }); const S = ENEMIES[a[1]], big = S.boss ? 60 : S.size > 1.4 ? 22 : 9; const col = { husk: '#a3ad78', imp: '#ff7a3c', bone: '#e9dfc4', hex: '#b57bff', garg: '#9fb0b8', brood: '#d8678f', spawn: '#d8678f', shaman: '#6dffa8', ogre: '#b0926c', bell: '#ffce6a', king: '#7dffdd' }[a[1]];
         fx.burst(E.px, E.py + 0.5, E.pz, big, { color: col, color2: '#fff6dd', speed: S.boss ? 8 : 3.6, life: S.boss ? 1.1 : 0.5, size: 0.42, g: 6, up: 2, spread: 0.3 }); fx.burst(E.px, E.py + 0.4, E.pz, 4, { color: '#4b4650', speed: 1.3, life: 0.6, size: 0.9, end: 1.4, alpha: 0.35, lift: 1 });
         if (S.boss) { fx.ring(E.px, E.pz, 7, '#ffe6a8', 0.9); fx.shake(0.9); this.freeze = calm ? 0 : 0.12; audio.play('bossdie', E.px); } else { if (S.size > 1.4) fx.shake(0.18); audio.play('die', E.px, 0.5); }
         if (S.gold > 2) ui.coin(E.px, E.pz); break; }
@@ -209,7 +213,7 @@ export class World {
         if (a[0] === 'boom') { fx.shake(0.3); fx.ring(x, z, 2 + n * 0.3, '#eaff8a', 0.45); }
         audio.play(D[2], x, 0.7); ui.float(x, z, (a[3] ? 'Oathbond ' : '') + D[0], a[3] ? '#ffe08a' : D[1], a[3]); if (a[3]) { fx.ring(x, z, 3.4, '#ffe08a', 0.7); audio.play('bond', x); } break; }
       case 'steam': { const c = CELL_POS[a[0]]; fx.burst(c[0], 0.3, c[1], 3, { color: '#e8eeee', speed: 0.8, life: 1.1, size: 0.9, end: 1.9, alpha: 0.3, up: 1.1, spread: 0.7 }); if (hash(this.time) > 0.6) audio.play('steam', c[0], 0.3); break; }
-      case 'cast': { const h = this.heroes[a[0]]; if (h) h.lunge = 1.4; const r = HEROES[h.k].skills[a[1]].r, c = HEROES[h.k].color; fx.ring(a[2], a[3], r, c, a[4]); if (h.k === 'witch' && a[1] === 2) { const m = new THREE.Mesh(this.shots.orb, this.shotMat.fire); m.scale.setScalar(5); m.position.set(a[2] - 7, 17, a[3] - 7); fx.fly(m, m.position.clone(), V(a[2], 0, a[3]), a[4], 0, (p) => fx.burst(p.x, p.y, p.z, 3, { color: '#ffae3c', color2: '#ff4a12', speed: 1, life: 0.5, size: 1.3, add: 1, spread: 0.5 })); }
+      case 'cast': { const h = this.heroes[a[0]]; if (h) h.act = [a[1] === 2 ? 'ult' : 'act', now0(this), 1.4]; const r = HEROES[h.k].skills[a[1]].r, c = HEROES[h.k].color; fx.ring(a[2], a[3], r, c, a[4]); if (h.k === 'witch' && a[1] === 2) { const m = new THREE.Mesh(this.shots.orb, this.shotMat.fire); m.scale.setScalar(5); m.position.set(a[2] - 7, 17, a[3] - 7); fx.fly(m, m.position.clone(), V(a[2], 0, a[3]), a[4], 0, (p) => fx.burst(p.x, p.y, p.z, 3, { color: '#ffae3c', color2: '#ff4a12', speed: 1, life: 0.5, size: 1.3, add: 1, spread: 0.5 })); }
         else if (h.k === 'witch') { const m = new THREE.Mesh(this.shots.orb, this.shotMat[a[1] ? 'oil' : 'fire']); m.scale.setScalar(1.5); const o = V(h.x, 1.5, h.z); m.position.copy(o); fx.fly(m, o, V(a[2], 0.2, a[3]), a[4], 2); } audio.play('cast', a[2]); break; }
       case 'skill': { const [h, n, x, z, r] = a, c = HEROES[h].color, ult = n === 2;
         if (ult) { fx.shake(0.65); fx.ring(x, z, r * 1.25, c, 0.7); }
@@ -245,25 +249,34 @@ export class World {
       const E = ENEMIES[e.k], im = this.em[e.k];
       e.shown = e.from + (e.to - e.from) * Math.min(1.25, (now - e.t0) / e.dur);
       pathPos(e.shown, pt);
-      const stun = e.st & 1, spd = E.speed * (e.st & 2 ? 0.6 : 1), ph = now * (3.2 + spd * 1.7) + e.id, grow = Math.min(1, (now - e.born) * 4);
-      e.px = pt.x - pt.dz * e.off; e.pz = pt.z + pt.dx * e.off; e.py = E.fly ? 1.7 + Math.sin(now * 3 + e.id) * 0.18 : stun ? 0 : Math.abs(Math.sin(ph)) * 0.11 * E.size;
+      const stun = e.st & 1, grow = Math.min(1, (now - e.born) * 4);
+      e.px = pt.x - pt.dz * e.off; e.pz = pt.z + pt.dx * e.off; e.py = E.fly ? 1.5 + Math.sin(now * 3 + e.id) * 0.18 : 0;
       const yaw = Math.atan2(-pt.dz, pt.dx); if (e.yaw === null) e.yaw = yaw; e.yaw += Math.atan2(Math.sin(yaw - e.yaw), Math.cos(yaw - e.yaw)) * Math.min(1, dt * 9);
-      o.position.set(e.px, e.py, e.pz); o.rotation.set(0, 0, 0); o.rotation.order = 'YXZ'; o.rotation.y = e.yaw; o.rotation.x = stun ? 0 : Math.sin(ph) * 0.1; if (e.st & 32) o.rotation.z = 0.25 * Math.sin(now * 20);
+      o.position.set(e.px, e.py, e.pz); o.rotation.set(0, 0, 0); o.rotation.order = 'YXZ'; o.rotation.y = e.yaw; if (stun) o.rotation.x = Math.sin(now * 38) * 0.025; if (e.st & 32 && !e.raise) e.raise = now; else if (!(e.st & 32)) e.raise = 0;
       const sq = 1 + e.flash * 0.12; o.scale.set(E.size * sq * grow, E.size * (2 - sq) * grow, E.size * sq * grow); o.updateMatrix();
       const i = (count[e.k] = (count[e.k] || 0) + 1) - 1; if (i >= im.instanceMatrix.count) continue;
       im.setMatrixAt(i, o.matrix);
+      // Feet follow the distance walked, so nobody slides and a stunned enemy stands frozen.
+      if (e.raise) im.pose(i, 'act', now - e.raise); else im.pose(i, 'move', E.fly ? now + e.id : ((e.shown + e.id * 0.37) / (STRIDE[e.k] * E.size)) * im.length('move'));
       if (e.st & 2) col.setRGB(0.72, 0.95, 1.25); else if (e.st & 8) col.setRGB(0.8, 1.2, 0.55); else if (e.st & 4) col.setRGB(1.5, 0.85, 0.55); else if (e.st & 16) col.setRGB(0.75, 0.88, 1.1); else col.setRGB(1, 1, 1);
       if (stun) col.setRGB(0.9, 1.15, 1.6);
       const f = e.flash * 1.5; col.r += f; col.g += f; col.b += f; e.flash = Math.max(0, e.flash - dt * 6); im.setColorAt(i, col);
       if (e.st & 4 && Math.random() < dt * 9) fx.p(e.px, e.py + 0.5, e.pz, 0, 1.6, 0, { life: 0.45, size: 0.5, c: [1.5, 0.55, 0.1], add: 1, a: 0.8 });
       if (e.st & 8 && Math.random() < dt * 5) fx.p(e.px, e.py + 0.8, e.pz, 0, 0.9, 0, { life: 0.6, size: 0.24, c: [0.6, 1, 0.2] });
       if (e.hp < 0.995 || e.pa > 0 || e.ma > 0) {
-        const w = E.boss ? 2.6 : 0.62 + E.size * 0.28, y = e.py + 1.75 * E.size + 0.1, h = E.boss ? 0.2 : 0.13;
+        const w = E.boss ? 2.6 : 0.62 + E.size * 0.28, y = e.py + (TALL[e.k] + 0.28) * E.size, h = E.boss ? 0.2 : 0.13;
         bar(e.px, y, e.pz, w + 0.07, h + 0.07, 0, '#1d1716'); bar(e.px, y, e.pz, w * e.hp, h, (-w * (1 - e.hp)) / 2, '#e5533d');
         let k = 1; for (const [v, c] of [[e.pa, '#e3e1da'], [e.ma, '#5aa6ff']]) if (v > 0) { const yy = y + (h + 0.03) * k++; bar(e.px, yy, e.pz, w + 0.07, h * 0.8 + 0.05, 0, '#1d1716'); bar(e.px, yy, e.pz, w * v, h * 0.75, (-w * (1 - v)) / 2, c); }
       }
     }
-    for (const k of ENEMY_KEYS) { const im = this.em[k]; im.count = Math.min(count[k] || 0, im.instanceMatrix.count); im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
+    for (let i = this.corpses.length - 1; i >= 0; i--) {
+      const q = this.corpses[i], e = q.e, im = this.em[e.k], S = ENEMIES[e.k].size, len = im.length('die'), hold = ENEMIES[e.k].boss ? 1.6 : 0.5; q.t += dt;
+      if (q.t > len + hold) { this.corpses.splice(i, 1); continue; }
+      const n = count[e.k] || 0; if (n >= im.instanceMatrix.count) continue; count[e.k] = n + 1;
+      o.position.set(e.px, e.py * Math.max(0, 1 - q.t * 2.5) - Math.max(0, q.t - len) * 0.5 * S, e.pz); o.rotation.set(0, e.yaw || 0, 0, 'YXZ'); o.scale.setScalar(S); o.updateMatrix();
+      im.setMatrixAt(n, o.matrix); im.pose(n, 'die', q.t * 1.25); im.setColorAt(n, col.setScalar(0.8));
+    }
+    for (const k of ENEMY_KEYS) this.em[k].done(Math.min(count[k] || 0, this.em[k].instanceMatrix.count));
     this.bars.count = nb; this.bars.instanceMatrix.needsUpdate = true; this.bars.instanceColor.needsUpdate = true;
 
     for (const t of this.towers.values()) {
@@ -282,8 +295,11 @@ export class World {
     for (const h of this.heroes) {
       const k = Math.min(1.1, (now - h.t0) / h.dur); h.x = h.fx + (h.tx - h.fx) * k; h.z = h.fz + (h.tz - h.fz) * k;
       const mv = Math.hypot(h.tx - h.fx, h.tz - h.fz) > 0.015; h.walk = mv ? h.walk + dt * 13 : 0;
-      h.f += Math.atan2(Math.sin(h.tf - h.f), Math.cos(h.tf - h.f)) * Math.min(1, dt * 14); h.lunge = Math.max(0, h.lunge - dt * 5);
-      h.g.position.set(h.x, 0, h.z); h.m.rotation.set(h.lunge * 0.3, h.f, mv ? Math.sin(h.walk) * 0.09 : 0, 'YXZ'); h.m.position.y = mv ? Math.abs(Math.sin(h.walk)) * 0.13 : Math.sin(now * 2.2) * 0.02;
+      h.f += Math.atan2(Math.sin(h.tf - h.f), Math.cos(h.tf - h.f)) * Math.min(1, dt * 14); 
+      h.g.position.set(h.x, 0, h.z); h.m.rotation.y = h.f;
+      if (h.act && (now - h.act[1]) * h.act[2] > h.m.length(h.act[0]) * 0.85) h.act = null;
+      if (h.act && !mv) h.m.pose(0, h.act[0], (now - h.act[1]) * h.act[2]); else if (mv) h.m.pose(0, 'move', (h.walk / 13) * 1.25); else h.m.pose(0, 'idle', now);
+      h.m.done(1);
     }
     // Ambient life: flames on burning road, drifting motes.
     const S = this.surface; S.update(this.snap ? this.snap.c : '', dt, now);
@@ -342,14 +358,15 @@ export class World {
   showAim(on, x, z, r, c) { if (!on) this.aimDisc.visible = false; else this.disc(this.aimDisc, x, z, r, c); }
 
   // Portraits for the interface, drawn from the same models as the battlefield.
-  portraits() {
-    const S = 160, r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(S, S); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.25;
+  portraits(S = 160) {
+    const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(S, S); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.25;
     const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.1, 50); sc.add(new THREE.HemisphereLight('#fff1dc', '#56606a', 1.9)); const l = new THREE.DirectionalLight('#ffe0b0', 3); l.position.set(-3, 5, 6); sc.add(l);
+    const figure = (k, clip, t, tall, yaw, bust) => { const a = new Actors(k, 1); a.setMatrixAt(0, new THREE.Matrix4()); a.setColorAt(0, new THREE.Color(1, 1, 1)); a.pose(0, clip, t); a.done(1); a.rotation.y = yaw; sc.add(a); const y = tall * (bust ? 0.72 : 0.5), D = tall * (bust ? 1.9 : 3.1); cam.position.set(0, y + D * 0.2, D); cam.lookAt(0, y, 0); r.render(sc, cam); sc.remove(a); return r.domElement.toDataURL('image/png'); };
     const snap = (meshes, yaw) => { const g = new THREE.Group(); meshes.forEach((m) => g.add(m)); g.rotation.y = yaw; sc.add(g); g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g), c = b.getCenter(V()), R = b.getSize(V()).length() * 0.5; cam.position.set(c.x, c.y + R * 1.6, c.z + R * 4.3); cam.lookAt(c); r.render(sc, cam); sc.remove(g); return r.domElement.toDataURL('image/png'); };
     const M = (g, y = 0) => { const m = new THREE.Mesh(g, this.mat); m.position.y = y; return m; }, out = { tower: {}, hero: {}, enemy: {} };
     for (const k of TOWER_KEYS) { const t = towerModel(k, 0, 0); out.tower[k] = snap([M(t.baseGeo), M(t.topGeo, t.y)], k === 'golem' ? -1.1 : -0.6); }
-    for (const k in HERO_MODELS) out.hero[k] = snap([M(HERO_MODELS[k]())], 0.35);
-    for (const k of ENEMY_KEYS) out.enemy[k] = snap([M(ENEMY_MODELS[k]())], -1.0);
+    out.face = {}; for (const k in HEROES) { out.hero[k] = figure(k, 'idle', 0, 2.1, 0.35); out.face[k] = figure(k, 'idle', 0, 1.95, 0.35, true); }
+    for (const k of ENEMY_KEYS) out.enemy[k] = figure(k, 'move', 0.25, TALL[k] * ({ garg: 1.35, brood: 1.25, spawn: 1.2, ogre: 1.15, shaman: 1.15 }[k] || 1.05), -1.0);
     r.dispose(); r.forceContextLoss(); return out;
   }
 }

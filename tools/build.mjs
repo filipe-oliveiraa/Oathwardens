@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 
 const font = async (pkg, file, family, weight) => `@font-face{font-family:"${family}";font-weight:${weight};font-display:swap;src:url(data:font/woff2;base64,${(await readFile(`node_modules/@fontsource/${pkg}/files/${file}.woff2`)).toString('base64')}) format("woff2")}`;
 export async function bundle() {
-  const js = (await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'esm', target: 'es2022', write: false, legalComments: 'none' })).outputFiles[0].text;
+  const js = (await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'esm', target: 'es2022', write: false, loader: { '.bin': 'binary' }, define: { VERSION: JSON.stringify(JSON.parse(await readFile('package.json', 'utf8')).version) }, legalComments: 'none' })).outputFiles[0].text;
   const fonts = await Promise.all([font('grenze-gotisch', 'grenze-gotisch-latin-600-normal', 'Grenze Gotisch', 600), ...[500, 700, 800].map((w) => font('alegreya-sans', `alegreya-sans-latin-${w}-normal`, 'Alegreya Sans', w))]);
   let html = await readFile('src/index.html', 'utf8');
   const { ICON } = await import('../src/ui/icons.js');
