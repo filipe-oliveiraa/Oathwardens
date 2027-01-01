@@ -67,6 +67,8 @@ export class World {
       }
     });
     for (const b of BLOCKERS) if (b[3] === 'pond') { blob(X(b[0]), Z(b[1]), b[2] * S * 1.5, '#3f5a35', 0.9); }
+    // Fade the edges into the plain ground around it, so no seam shows.
+    for (const [x0, y0, x1, y1] of [[0, 0, 150, 0], [W, 0, W - 150, 0], [0, 0, 0, 150], [0, H, 0, H - 150]]) { const q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, '#5f7f43'); q.addColorStop(1, '#5f7f4300'); g.fillStyle = q; g.fillRect(0, 0, W, H); }
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(64, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
     m.receiveShadow = true; this.scene.add(m);
@@ -316,6 +318,8 @@ export class World {
       const k = Math.max(x1 / 0.97, (y1 - y0) / (top - bot)); d *= 1 + (k - 1) * 0.7;
       cz -= ((y0 + y1) / 2 - (top + bot) / 2) * d * 0.25;
     }
+    // Fog starts behind the battlefield, however far back a tall window pushes the camera.
+    this.scene.fog.near = d + 14; this.scene.fog.far = d + 62;
     d /= this.zoom; const s = this.zoom - 1;
     const px = THREE.MathUtils.clamp(this.pan.x, -13 * s, 13 * s), pz = THREE.MathUtils.clamp(this.pan.z, -9 * s, 9 * s); this.pan.set(px, 0, pz);
     c.position.set(px, 0, cz + pz).addScaledVector(dir, d); c.lookAt(px, 0, cz + pz); this.camPos = c.position.clone(); c.updateMatrixWorld();
