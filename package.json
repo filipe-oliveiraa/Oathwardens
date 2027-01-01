@@ -1,0 +1,25 @@
+{
+  "name": "oathwardens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Two-player online co-op tower defence with elemental surfaces",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "node tools/build.mjs --serve",
+    "test": "node --test test/*.test.mjs",
+    "balance": "node tools/balance.mjs",
+    "test:online": "node tools/online-test.mjs"
+  },
+  "dependencies": {
+    "@fontsource/alegreya-sans": "^6.0.3",
+    "@fontsource/grenze-gotisch": "^6.0.3",
+    "peerjs": "^1.5.5",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "peer": "^1.0.2",
+    "playwright": "^1.66.1"
+  }
+}

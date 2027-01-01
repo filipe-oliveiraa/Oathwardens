@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oathwardens</title>
+<meta name="description" content="A two-player online tower defence of elements, heroes and oaths.">
+<style>/*CSS*/</style>
+</head>
+<body>
+<canvas id="view" aria-label="Battlefield"></canvas>
+<div id="names"></div><div id="bubbles"></div>
+
+<section id="title" class="screen">
+  <div class="poster">
+    <h1>Oathwardens</h1>
+    <p class="lead">Two heroes, one shrine, twenty waves. Spill oil, call the rain, and set the road alight together.</p>
+    <p id="invited" hidden>Your ally has a room open. Enter your name and join.</p>
+    <label for="name">Your name</label>
+    <input id="name" maxlength="14" autocomplete="off" placeholder="Warden">
+    <div class="stack">
+      <button id="host" class="btn main">Host a game for two</button>
+      <button id="joinBtn" class="btn">Join with a code</button>
+      <button id="solo" class="btn">Play alone</button>
+      <button id="howto" class="link">How combos work</button>
+    </div>
+  </div>
+</section>
+
+<section id="join" class="screen" hidden>
+  <form id="joinForm" class="sheet small">
+    <h2>Join a room</h2>
+    <label for="joinCode">Room code</label>
+    <input id="joinCode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <p id="joinNote" class="note" role="status"></p>
+    <div class="row"><button type="button" class="btn back">Back</button><button id="joinGo" class="btn main">Join</button></div>
+  </form>
+</section>
+
+<section id="lobby" class="screen" hidden>
+  <div class="sheet">
+    <h2 id="lobbyTitle"></h2>
+    <div id="codeBox"><span id="code"></span><button id="copy" class="btn">Copy code</button><p id="codeNote" class="note" role="status"></p></div>
+    <div id="seats"></div>
+    <div id="heroes"></div>
+    <div id="diffs"></div>
+    <div class="row"><button class="btn back">Back</button><button id="go" class="btn main">Begin</button></div>
+  </div>
+</section>
+
+<section id="game" hidden>
+  <header>
+    <div id="shrine" title="Shrine health"><span class="ic" data-i="heart"></span><b id="lives"></b><span class="track"><i id="lifebar"></i></span></div>
+    <div id="waves"><b id="wave"></b><span id="waveOf"></span></div>
+    <div id="nextBox"><span id="nextLabel"></span><div id="next"></div></div>
+    <div id="purse">
+      <div id="ally"><span id="allyName"></span><b id="allyGold"></b></div>
+      <div id="mine"><span class="ic" data-i="coin"></span><b id="gold"></b></div>
+      <button id="gift" class="ib" aria-label="Send 50 gold"><span class="ic" data-i="gift"></span></button>
+      <button id="codexBtn" class="ib" aria-label="Combos and enemies"><span class="ic" data-i="book"></span></button>
+      <button id="menuBtn" class="ib" aria-label="Pause"><span class="ic" data-i="menu"></span></button>
+    </div>
+  </header>
+  <div id="banner" aria-live="polite"></div>
+  <div id="toasts" role="status"></div>
+  <div id="tip" hidden><p></p><button class="link">Hide tips</button></div>
+  <aside id="panel" hidden></aside>
+  <footer id="bar">
+    <div id="me"><div id="portrait"><img id="face" alt=""><span id="level"></span></div><div id="skills"></div></div>
+    <div id="cards"></div>
+    <div id="ctl"><div id="emotes"></div><button id="ready"><span id="readyText"></span><kbd>Space</kbd></button><div class="row"><button id="speed" aria-label="Game speed">1x</button><button id="auto" aria-pressed="false">Auto start</button></div></div>
+  </footer>
+</section>
+
+<div id="pause" class="veil" hidden><div class="sheet small"><h2 id="pauseWho">Paused</h2>
+  <label>Sound <input type="range" id="vSound" min="0" max="1" step="0.05"></label>
+  <label>Music <input type="range" id="vMusic" min="0" max="1" step="0.05"></label>
+  <label>Screen shake <input type="range" id="vShake" min="0" max="1" step="0.1"></label>
+  <label class="ck"><input type="checkbox" id="vCalm"> Calm effects, no shake</label>
+  <label class="ck"><input type="checkbox" id="vLow"> Simple graphics, runs faster</label>
+  <p class="note">Right-click moves your hero. Q, W, E cast. 1 to 6 build. Z and X upgrade. F pings the map. H sends a heart. G gifts gold. Mouse wheel zooms.</p>
+  <div class="row"><button id="leave" class="btn">Leave battle</button><button id="codexPause" class="btn">Codex</button><button id="resume" class="btn main">Resume</button></div></div></div>
+
+<div id="end" class="veil" hidden><div class="sheet small"><h2 id="endTitle"></h2><p id="endText"></p><div id="stats"></div><div class="row"><button id="endLeave" class="btn">Main menu</button><button id="again" class="btn">New battle</button><button id="retry" class="btn main">Retry this wave</button></div></div></div>
+
+<div id="status" class="veil" hidden><div class="sheet small"><p id="statusText"></p><div class="row" id="statusBtns"></div></div></div>
+
+<div id="codex" class="veil" hidden><div class="sheet"><button id="codexClose" class="btn">Close</button><h2>Codex</h2>
+  <h3>Combine what lies on the road</h3><ul id="combos"></ul>
+  <p>When you and your ally each bring half of a combo, it becomes an <b>Oathbond</b>: 30% stronger, with gold for both of you.</p>
+  <h3>Two kinds of armour</h3><p>The white bar is physical armour and the blue bar is magic armour. Each only stops its own kind of damage. While magic armour holds, nothing can be slowed, burned, poisoned or stunned.</p>
+  <h3>Enemies</h3><ul id="foes"></ul></div></div>
+
+<div id="tooltip" role="tooltip" hidden></div>
+<div id="nogl" class="veil" hidden><div class="sheet small"><h2>3D graphics are off</h2><p>This game needs WebGL 2. Turn on hardware acceleration in your browser settings, or try another browser.</p></div></div>
+<script type="module">/*JS*/</script>
+</body>
+</html>
