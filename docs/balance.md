@@ -55,7 +55,7 @@ Bots buy on a fixed plan, place towers roughly, and never plan combos. Use them 
 
 | Symptom | Change |
 |---|---|
-| Every wave is too easy or too hard | `hpScale` |
+| Every wave is too easy or too hard | `MAP_HP`, or `hpScale` for how fast it rises |
 | One wave is off | That line in `WAVES` |
 | Two players have it easier than one | `coopHp`, `coopIncome` |
 | Nobody builds a tower | Its price first, then its damage |
@@ -66,4 +66,14 @@ Bots buy on a fixed plan, place towers roughly, and never plan combos. Use them 
 
 ## The map
 
-The road is one long path with one entrance and one exit. Its bends let a single tower cover the road more than once. In Bloons terms that is a beginner map. Harder maps would have a shorter road, fewer bends, or two entrances.
+![The map](map.jpg)
+
+The road follows these rules:
+
+- **One way in, one way out.** In Bloons terms this is a beginner map. Harder maps would have a shorter road, fewer bends, or two entrances.
+- **Lanes close together.** A tower between two lanes reaches both.
+- **Strong and weak spots.** The middle reaches the most road, so the two of you have something to agree on.
+- **A last stretch.** The road doubles back before the shrine, which leaves a final chance to stop a leak.
+- **Things in the way.** Ruins and crystals take up some of the good ground.
+
+`MAP_HP` belongs to this road. A longer road gives towers more time, so enemies need more health. Set it again for every new map.

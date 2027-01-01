@@ -1,5 +1,5 @@
 // Every balance number in the game lives here. Run `npm run balance` after changing one.
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 export const TICK = 1 / 30;
 export const SELL = 0.75;
 export const MAX_LEVEL = 10;
@@ -44,6 +44,8 @@ export const ENEMY_KEYS = Object.keys(ENEMIES);
 
 // Waves: [enemy, count, seconds between, delay before the group starts]
 // Health grows quickly until wave 10, then slowly while the waves themselves get bigger.
+// Tied to this road: a longer road gives towers more time, so enemies need more health.
+export const MAP_HP = 1.15;
 export const hpScale = (w) => 1.15 ** Math.min(w - 1, 9) * 1.02 ** Math.max(0, w - 10);
 export const WAVES = [
   [['husk', 10, 1.1, 0]],
@@ -113,7 +115,7 @@ export const TOWERS = {
   },
   storm: {
     name: 'Storm Obelisk', cost: 450, element: 'shock', text: 'Lightning jumps between enemies and electrifies water.',
-    base: { dmg: 15.5, cd: 1.35, range: 5.8, jumps: 3 },
+    base: { dmg: 14.5, cd: 1.35, range: 5.8, jumps: 3 },
     paths: [
       { name: 'Tempest', tiers: [
         up('Forked Bolt', 290, 'Two more jumps.', { add: { jumps: 2 } }),

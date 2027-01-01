@@ -9,13 +9,14 @@ const PARS = `
   attribute vec2 aJ; attribute float aW; attribute vec3 aF; uniform highp sampler2D bones;
   mat4 boneAt(float j, float f){ int x=int(j+.5)*3, y=int(f+.5); return transpose(mat4(texelFetch(bones,ivec2(x,y),0),texelFetch(bones,ivec2(x+1,y),0),texelFetch(bones,ivec2(x+2,y),0),vec4(0,0,0,1))); }
   mat4 poseAt(float f){ mat4 m=boneAt(aJ.x,f); if(aW>.01) m=m*(1.-aW)+boneAt(aJ.y,f)*aW; return m; }
+  mat4 gPose;
   mat4 actorPose(){ return aF.z<.01 ? poseAt(aF.x) : poseAt(aF.x)*(1.-aF.z)+poseAt(aF.y)*aF.z; }
 `;
 const patch = (rim) => function (s) {
   s.uniforms.bones = { value: this.userData.bones };
   s.vertexShader = s.vertexShader.replace('#include <common>', PARS + '#include <common>')
-    .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(mat3(actorPose())*normal);')
-    .replace('#include <begin_vertex>', 'vec3 transformed = (actorPose()*vec4(position,1.)).xyz;');
+    .replace('#include <beginnormal_vertex>', 'gPose = actorPose(); vec3 objectNormal = normalize(mat3(gPose)*normal);')
+    .replace('#include <begin_vertex>', `vec3 transformed = (${rim ? 'gPose' : 'actorPose()'}*vec4(position,1.)).xyz;`);
   // A thin warm edge light lifts the figures off the ground.
   if (rim) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float rim = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 2.5); totalEmissiveRadiance += vec3(1.,.82,.6)*rim*(.1+.35*max(normal.y,0.))*(.35+vColor.rgb);');
 };

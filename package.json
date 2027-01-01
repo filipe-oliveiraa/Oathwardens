@@ -10,6 +10,7 @@
     "test": "node --test test/*.test.mjs",
     "balance": "node tools/balance.mjs",
     "test:online": "node tools/online-test.mjs",
+    "test:soak": "node tools/soak.mjs",
     "test:play": "node tools/playthrough.mjs",
     "release": "node tools/release.mjs"
   },

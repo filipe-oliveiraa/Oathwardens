@@ -263,6 +263,11 @@ out += [
     build('frost', A('Rogue_Hooded'), limbs('Rogue', 'Head_Hooded', 'Cape'), hero('Idle', 'Spellcast_Shoot', 'Spellcast_Raise'), body=H, props=[STAFF], extra=[('handslot.r', shape(horn(6), UP @ move(0, 1.2, 0) @ scale(0.24, 0.5, 0.24), '#6fdcf0', 90)), ('handslot.r', shape(horn(6), UP @ move(0.02, 1.2, 0) @ rot('z', 0.7) @ scale(0.16, 0.45, 0.16), '#8fe8f8', 90)), ('handslot.r', shape(horn(6), UP @ move(-0.02, 1.2, 0) @ rot('z', -0.7) @ scale(0.16, 0.45, 0.16), '#8fe8f8', 90))], color=tint([(0.15, 0.5, 0.5, 1.0, 1.15)]), height=1.8),
     build('knight', A('Knight'), limbs('Knight', 'Head', 'Helmet', 'Cape') + ['1H_Sword', 'Badge_Shield'], hero('Idle', '1H_Melee_Attack_Slice_Diagonal', '2H_Melee_Attack_Chop'), body=H, color=None, height=1.8),
 ]
+STONE = tint([(0, 1, 0.5, 0.1, 0.8)]); still = dict(move=('Idle', True, 0, 0.1))
+out += [  # the two giant statues beside the battlefield
+    build('guardian', A('Knight'), limbs('Knight', 'Head', 'Helmet', 'Cape') + ['1H_Sword', 'Badge_Shield'], still, body=H, color=STONE, height=1.8),
+    build('oracle', A('Rogue_Hooded'), limbs('Rogue', 'Head_Hooded', 'Cape'), still, body=H, props=[STAFF], color=STONE, height=1.8),
+]
 blob, meta = b'', {}
 for name, m, v, i, f in out:
     for k, d in (('v', v), ('i', i), ('f', f)):

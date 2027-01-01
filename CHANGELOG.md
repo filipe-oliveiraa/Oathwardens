@@ -4,6 +4,22 @@ What changed and why, newest first. Each entry names the reason, so a later chan
 
 ## Unreleased
 
+Protocol 3.
+
+### Map
+
+- The road is 25% longer and has more bends, with one strong spot in the middle and a last stretch before the shrine. Reason: the old road gave few decisions about where to build.
+- New surroundings: a portal where enemies appear, a glowing pool, rune circles, standing stones, crystals, giant statues, floating islands, mist and light shafts. Reason: the old meadow was pretty but not mythical.
+- Enemies have more health to match the longer road. Storm Obelisk deals slightly less damage, and Earthbreaker slightly more.
+
+### Stability
+
+- A battle is saved at the start of every wave. After a crash or a closed tab, the host can continue it, alone or with the ally.
+- A fault in the rules restarts the wave instead of freezing the game.
+- The game survives a graphics card reset.
+- Fixed a leak: every tower built or upgraded, and every battle started, kept some graphics memory until the page was closed.
+- Characters cost the graphics card about half as much work.
+
 ## 0.3.0 (2027-01-01)
 
 ### Characters and music

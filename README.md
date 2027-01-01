@@ -46,6 +46,7 @@ To play together, one of you picks **Host a game for two** and shares the five-l
 | `npm run balance 24` | Bots play 24 battles per strategy and print win rates |
 | `npm run test:online` | Two real browsers play together through a local matchmaking server |
 | `npm run release -- minor` | Prepares a [release](docs/releasing.md) |
+| `npm run test:soak -- 6` | Six battles in a row. Fails if memory keeps growing |
 | `npm run test:play` | A bot plays a whole battle with real clicks and keys |
 
 The browser tests and the release need a Chromium browser: run `npx playwright install chromium`, or set `CHROME` to the path of one you have. Build first, because they use `dist/index.html`.
@@ -64,6 +65,7 @@ Private repositories need a paid GitHub plan for Pages. Once the game has a web 
 | "No room with that code" | Check the code. The host must still have the room open |
 | "Different versions of the game" | Reload the page, or send the same file again |
 | "Could not connect directly" | Turn off a VPN, or try another network. You can also [run your own matchmaking server](docs/architecture.md#matchmaking) |
+| The game closed in the middle of a battle | The host opens it again and picks **Continue**. At most one wave is lost |
 | The game is slow | Pause and turn on **Simple graphics** |
 | "3D graphics are off" | Turn on hardware acceleration in the browser settings |
 

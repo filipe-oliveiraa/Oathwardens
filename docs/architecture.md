@@ -64,6 +64,24 @@ Each kind of character is one mesh, drawn once per copy by the graphics card. `A
 | `act` | Hero attacks, and a boss raising its bell |
 | `idle`, `ult` | Heroes only |
 
+## Scenery
+
+`buildGround()` and `buildProps()` in `src/render/world.js` paint the ground and place everything around the road. `PROPS` in `src/render/models.js` holds the shapes, and `GLOWS` holds the parts that shine. Mist, the portal, the pool and the light shafts are small shaders. Mist stays outside the battlefield, and nothing tall stands in front of the road. The two statues are characters in a stone colour.
+
+Blocked areas come from `BLOCKERS` in `src/sim/map.js`, so what you see and where you can build always agree.
+
+## When something goes wrong
+
+| Event | What happens |
+|---|---|
+| The rules throw an error | `HostSession` goes back to the start of the wave. After three faults it pauses |
+| One frame fails to draw | It is skipped. The next one is already scheduled |
+| The host's tab closes or crashes | The start of each wave is saved in the browser. The title screen offers **Continue**, with a new room code for the ally |
+| The graphics card resets | The game waits and carries on when it returns |
+| The page runs for hours | Meshes and materials made during play are shared or reused. `npm run test:soak` checks that nothing grows |
+
+A save only loads when `PROTOCOL` matches.
+
 ## Music
 
 The score in `src/audio.js` is original and written as data: chords and tunes as note numbers. There are three pieces, for preparing, battle and boss. A change takes effect on the next bar. Notes are scheduled about a second ahead, so a slow frame never causes a gap.
@@ -99,7 +117,7 @@ The guest's messages are treated as untrusted. `cmd()` checks every field, the p
 
 ### Disconnects
 
-If the guest drops, the battle waits. They rejoin with the same code, and the next snapshot restores everything. If the host closes the tab, the battle is lost.
+If the guest drops, the battle waits. They rejoin with the same code, and the next snapshot restores everything. If the host's game closes, see [saved battles](#when-something-goes-wrong).
 
 ### Matchmaking
 
@@ -115,10 +133,10 @@ Raise `PROTOCOL` in `src/sim/data.js` whenever snapshots, commands or balance nu
 
 | Decision | Why | Cost |
 |---|---|---|
-| The host owns the battle | One source of truth, no server to pay for | The battle ends if the host leaves, and the guest feels a small delay |
+| The host owns the battle | One source of truth, no server to pay for | The battle stops if the host leaves, and the guest feels a small delay |
 | Full snapshots instead of changes only | A lost connection heals itself, and rejoining is trivial | More data per second |
 | One HTML file | Works by double-click and can be sent as a file | The whole game downloads again on every update |
-| Characters from a CC0 pack, restyled by a script | Real animation without an artist, and a consistent look | 2.5 MB of the 3.4 MB page |
+| Characters from a CC0 pack, restyled by a script | Real animation without an artist, and a consistent look | Most of the 3.7 MB page |
 | Towers, effects, sound and music made in code | Small, and easy to change | Less detail than hand-made art |
 | The rules know nothing about graphics | Bots can play hundreds of battles in seconds | Every visual effect needs an event |
 

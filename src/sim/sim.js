@@ -1,7 +1,7 @@
 // The battle. No graphics, no timers, no network: call step() and read snapshot().
 // All state is in `this.s` and is plain JSON, so a wave can be saved and restored.
 import {
-  TICK, SELL, MAX_LEVEL, MODES, DIFFICULTY, ECONOMY, ENEMIES, ENEMY_KEYS, hpScale, WAVES, TOWERS,
+  TICK, SELL, MAX_LEVEL, MODES, DIFFICULTY, ECONOMY, ENEMIES, ENEMY_KEYS, hpScale, MAP_HP, WAVES, TOWERS,
   TOWER_KEYS, HEROES, ULT_LEVEL, CAST_RANGE, heroPower, towerStats, towerCost, upgradeCost, canUpgrade, PLATE,
 } from './data.js';
 import { PATH_LEN, CELLS, CELL_POS, BOUNDS, pathPos, cellsNear, canBuild } from './map.js';
@@ -22,7 +22,7 @@ export class Sim {
       players: players.map((p, i) => ({
         name: p.name, hero: p.hero, gold: coop ? ECONOMY.startCoop : ECONOMY.startSolo, ready: false,
         dmg: 0, kills: 0, combos: 0, bonds: 0, sent: 0, earned: 0,
-        x: 13.5 + i * 1.6, z: 9.3, tx: 13.5 + i * 1.6, tz: 9.3, cd: [0, 0, 0], atk: 0, face: 0,
+        x: 12.4 + i * 1.6, z: 8.9, tx: 12.4 + i * 1.6, tz: 8.9, cd: [0, 0, 0], atk: 0, face: 0,
       })),
       enemies: [], towers: [], pending: [], spawns: [], zones: [],
       cells: Array.from({ length: CELLS }, () => null),
@@ -39,6 +39,14 @@ export class Sim {
     this.s.players.forEach((p) => (p.ready = false));
     this.s.auto = false;
     this.events.push(['retry']);
+  }
+
+  // Carry on from a saved battle. Returns null when the save cannot be used.
+  static restore(text) {
+    try {
+      const s = JSON.parse(text), sim = new Sim({ players: s.players, difficulty: s.difficulty }); sim.s = s;
+      for (const p of s.players) { p.ready = false; p.gone = false; } s.auto = false; sim.snapshot(); sim.saveCheckpoint(); return sim;
+    } catch { return null; }
   }
 
   rand() {
@@ -155,7 +163,7 @@ export class Sim {
 
   spawn(k, d = 0) {
     const s = this.s, E = ENEMIES[k];
-    const m = (s.coop ? ECONOMY.coopHp : 1) * (E.boss ? 1 : hpScale(s.wave));
+    const m = MAP_HP * (s.coop ? ECONOMY.coopHp : 1) * (E.boss ? 1 : hpScale(s.wave));
     const e = { id: s.nextId++, k, d, hp: E.hp * m, max: E.hp * m, pa: E.pa * m, pm: E.pa * m, ma: E.ma * m, mm: E.ma * m,
       slow: 1, slowT: 0, stun: 0, imm: 0, wet: 0, burn: 0, burnT: 0, bp: 0, bt: 0, pois: 0, poisT: 0, pp: 0, pt: 0,
       ab: 6, tele: 0, ph: 0, x: 0, z: 0 };
@@ -433,7 +441,7 @@ export class Sim {
     } else {
       if (n === 0) for (const e of this.splash(x, z, r, 50 * P, 'phys', src)) this.stun(e, 0.3);
       if (n === 1) for (const t of s.towers) if (Math.hypot(t.x - x, t.z - z) <= r) t.rally = 6;
-      if (n === 2) for (const e of this.splash(x, z, r, 230 * P, 'phys', src)) this.stun(e, 1.5);
+      if (n === 2) for (const e of this.splash(x, z, r, 260 * P, 'phys', src)) this.stun(e, 1.5);
     }
   }
 

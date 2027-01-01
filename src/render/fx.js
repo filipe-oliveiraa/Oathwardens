@@ -93,6 +93,7 @@ export class FX {
     for (const k of ['position', 'color', 'size']) g.attributes[k].needsUpdate = true;
     this.trauma = Math.max(0, this.trauma - dt * 1.4);
   }
+  clear() { for (const f of this.flights) this.scene.remove(f.mesh); this.flights = []; this.ps.length = 0; }
   shakeOffset(out) {
     const s = this.trauma ** 2 * this.shakeScale * 0.55, t = this.time * 30;
     return out.set(Math.sin(t * 1.7) * s, Math.sin(t * 2.3) * s * 0.6, Math.sin(t * 1.1) * s);

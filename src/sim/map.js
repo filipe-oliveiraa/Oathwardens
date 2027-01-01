@@ -2,16 +2,20 @@
 export const BOUNDS = { x: 20, z: 11.5 };
 export const PATH_HALF = 1.15;
 
+// The road starts at the portal and ends at the shrine. It follows three rules from good tower
+// defence maps: neighbouring lanes run close enough for one tower to reach both, every stretch has
+// strong and weak spots, and the last stretch gives a final chance to stop a leak.
 const WAYPOINTS = [
-  [-24, -7.5], [-19, -7.5], [-12, -8], [-7.5, -5], [-10, -0.5], [-15, 2], [-14.5, 6.8], [-8.5, 8],
-  [-3, 5.5], [-1.5, 0], [0.5, -6], [6, -8], [11, -5.5], [9, -0.5], [5, 3], [7.5, 7.3], [13, 6.5], [17, 3.5],
+  [-20.2, -7.6], [-16.5, -8.4], [-12, -8.3], [-9, -5.8], [-11, -2.8], [-15.6, -1.6], [-17.3, 2], [-15.2, 6.6], [-10.5, 8.4],
+  [-6, 6.6], [-4.9, 2.2], [-5, -3], [-2.6, -7.4], [2, -8.6], [6, -6.4], [5, -2.8], [1, -0.6], [-0.2, 3.4], [2.6, 7.6], [7.4, 8.3],
+  [10.4, 5.2], [9.9, 0.6], [11, -4.4], [14.6, -7.9], [18, -5.4], [16.6, -0.4], [15.6, 3.2],
 ];
 
 // Places where nothing can be built: [x, z, radius, kind]
 export const BLOCKERS = [
-  [-3.6, -5.2, 2.1, 'pond'], [-11.2, 4.4, 1.0, 'rock'], [3, -2.6, 0.9, 'pillar'], [5.8, -4.6, 0.9, 'pillar'],
-  [-17.5, -2.6, 1.2, 'tree'], [-16.3, -4.6, 1.0, 'tree'], [14.8, -7.6, 1.3, 'tree'], [1.2, 8.6, 1.2, 'tree'],
-  [12.9, 2.3, 1.0, 'rock'], [-5.4, 1.8, 0.8, 'pillar'], [16.6, -2.4, 1.1, 'tree'], [17.8, 4.0, 2.4, 'shrine'],
+  [15.9, 5.4, 2.4, 'shrine'], [-20.4, -7.6, 1.8, 'portal'], [-10.6, 2.9, 1.7, 'pond'], [2.3, -5, 1.0, 'stone'], [5.4, 3.6, 1.1, 'crystal'],
+  [-19, -4.2, 1.1, 'tree'], [-5.8, -9.9, 1.1, 'tree'], [9.2, -9.4, 1.2, 'tree'], [-18.4, 8.9, 1.3, 'tree'], [-1.6, 9.6, 1.1, 'mushroom'],
+  [13.6, -2.4, 0.9, 'pillar'], [-13.4, -5.2, 0.8, 'pillar'], [-2.3, 0.3, 0.8, 'pillar'], [8.2, -2.2, 0.8, 'stone'], [18.9, 1.2, 1.0, 'crystal'],
 ];
 
 function catmull(p0, p1, p2, p3, t) {

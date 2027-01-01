@@ -10,7 +10,7 @@ p.on('pageerror', (e) => errors.push(e.stack)); p.on('console', (m) => m.type() 
 await p.goto(`file://${process.cwd()}/dist/index.html?q=${q}`); await p.click('#solo'); await p.click('#hero-' + hero); await p.click('#diff-' + (process.env.DIFF || 'story')); await p.click('#go'); await p.waitForFunction(() => window.__oath.snap);
 const snap = () => p.evaluate(() => window.__oath.snap), to = (x, z) => p.evaluate(([x, z]) => window.__oath.world.project(x, 0, z), [x, z]);
 const click = async (x, z, o) => { const c = await to(x, z); await p.mouse.move(...c); await p.mouse.click(...c, o); };
-const plan = [['arrow', -8.5, 3.8], ['arrow', -12, -4.5], ['pyre', -11.2, 2.5], ['cauldron', -5, -2.4], ['arrow', 1], ['golem', 3.4, -5.2], ['pyre', 0], ['storm', 7.2, -2.6], ['cauldron', 1], ['golem', 1], ['pyre', 0], ['storm', 0], ['arrow', 1], ['golem', 1], ['tide', 2.2, 1.6], ['storm', 0], ['cauldron', 1], ['golem', 1], ['storm', 0], ['pyre', 0], ['tide', 1], ['cauldron', 1], ['tide', 1], ['arrow', 1]];
+const plan = [['arrow', -7.5, 1], ['arrow', -13, 1.5], ['pyre', -8, -1.4], ['cauldron', -2.3, -4.2], ['arrow', 1], ['golem', 2.5, 4.6], ['pyre', 0], ['storm', 7.6, 1.5], ['cauldron', 1], ['golem', 1], ['pyre', 0], ['storm', 0], ['arrow', 1], ['golem', 1], ['tide', 7.5, 5], ['storm', 0], ['cauldron', 1], ['golem', 1], ['storm', 0], ['pyre', 0], ['tide', 1], ['cauldron', 1], ['tide', 1], ['arrow', 1]];
 let i = 0, shot = new Set(), fast = 0; const t0 = Date.now();
 while (Date.now() - t0 < (+process.env.LIMIT || 540) * 1000) {
   const s = await snap(); if (s.ph === 'won' || s.ph === 'lost' || (s.w >= stop && s.ph === 'build')) break;

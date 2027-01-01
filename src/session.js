@@ -12,9 +12,10 @@ function ticker(fn) {
 }
 
 export class HostSession {
-  constructor({ players, difficulty, link, onFrame, seed }) {
+  constructor({ players, difficulty, link, onFrame, seed, sim, onSave, onTrouble }) {
     this.me = 0; this.link = link; this.onFrame = onFrame; this.speed = 1; this.paused = null; this.away = false;
-    this.sim = new Sim({ players, difficulty, seed: seed || (Math.random() * 1e9) | 0 });
+    this.sim = sim || new Sim({ players, difficulty, seed: seed || (Math.random() * 1e9) | 0 });
+    this.onSave = onSave; this.onTrouble = onTrouble; this.saved = null; this.faults = 0;
     this.acc = 0; this.last = performance.now(); this.n = 0; this.out = [];
     this.stop = ticker(() => this.tick());
   }
@@ -22,19 +23,26 @@ export class HostSession {
     const now = performance.now(); let dt = Math.min(0.25, (now - this.last) / 1000); this.last = now;
     if (!this.paused && !this.away) {
       this.acc += dt * this.speed; let guard = 24;
-      while (this.acc >= TICK && guard--) { this.sim.step(); this.acc -= TICK; }
+      try { while (this.acc >= TICK && guard--) { this.sim.step(); this.acc -= TICK; } } catch (e) { this.recover(e); }
       if (guard < 0) this.acc = 0;
     }
+    if (this.onSave && this.sim.checkpoint !== this.saved) this.onSave((this.saved = this.sim.checkpoint));
     const ev = this.sim.drain(), s = this.sim.snapshot(), meta = { sp: this.speed, pz: this.paused, aw: this.away };
     this.onFrame(s, ev, meta, Math.max(TICK, dt));
     if (this.link) { this.out.push(...ev); if (++this.n % 2 === 0) { this.link.send({ t: 'snap', s, ev: this.out, m: meta }); this.out = []; } }
+  }
+  // A bug in the rules must not end the evening: go back to the start of the wave.
+  recover(e) {
+    console.error(e); this.acc = 0; const back = ++this.faults <= 3 && Sim.restore(this.sim.checkpoint);
+    if (back) { this.sim = back; this.sim.ev('retry'); } else this.paused = 'a fault';
+    this.onTrouble?.(!!back);
   }
   run(pi, c) {
     if (!c || typeof c !== 'object') return false;
     if (c.c === 'speed') { this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 3 : 1; return true; }
     if (c.c === 'pause') { this.paused = this.paused ? null : this.sim.s.players[pi].name; return true; }
     if (c.c === 'retry') { this.sim.retryWave(); return true; }
-    return this.sim.cmd(pi, c);
+    try { return this.sim.cmd(pi, c); } catch (e) { this.recover(e); return false; }
   }
   send(c) { return this.run(0, c); }
   remote(c) { return this.run(1, c); }

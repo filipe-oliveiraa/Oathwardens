@@ -5,7 +5,7 @@
 ## Make a release
 
 1. Check that every change is listed under **Unreleased** in the [changelog](../CHANGELOG.md), written for a player.
-2. Play one battle on the build. For a balance change, also run `npm run balance 16`.
+2. Play one battle on the build. For a balance change, also run `npm run balance 16`. For a `minor` or `major`, also run `npm run test:soak -- 6`.
 3. Run the release command:
 
    ```bash

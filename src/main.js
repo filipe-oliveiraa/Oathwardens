@@ -4,7 +4,7 @@ import { UI, h, fillCodex } from './ui/ui.js';
 import { HostSession, GuestSession } from './session.js';
 import { HostLink, GuestLink, cleanCode, cleanName, netError } from './net.js';
 import { Sim } from './sim/sim.js';
-import { HEROES, HERO_KEYS, DIFFICULTY, TICK } from './sim/data.js';
+import { HEROES, HERO_KEYS, DIFFICULTY, TICK, PROTOCOL, WAVES } from './sim/data.js';
 
 const $ = (id) => document.getElementById(id);
 const DEF = { name: '', sound: 0.7, music: 0.4, mute: false, shake: 1, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, quality: 'high', hero: 'witch' };
@@ -21,15 +21,24 @@ let session = null, link = null, lobby = null, role = 'solo', demo = null, lastC
 const show = (id) => { for (const k of ['title', 'lobby', 'join', 'game']) $(k).hidden = k !== id; };
 const applySettings = () => { world.fx.shakeScale = set.calm ? 0 : set.shake; audio.volume(); world.resize(); save(); };
 
+// ------------------------------------------------------------ saved battle
+// The host keeps the start of the current wave, so a crash or a closed tab costs one wave at most.
+const SAVE = 'oathwardens-battle';
+const saveBattle = (text) => { try { const w = JSON.parse(text).wave; if (w > 0) localStorage.setItem(SAVE, JSON.stringify({ v: PROTOCOL, w, text })); } catch {} };
+const dropSave = () => { try { localStorage.removeItem(SAVE); } catch {} };
+function readSave() { try { const q = JSON.parse(localStorage.getItem(SAVE)); if (!q || q.v !== PROTOCOL || !(q.w < WAVES.length)) return null; const sim = Sim.restore(q.text); return sim && { sim, wave: q.w + 1 }; } catch { return null; } }
+function offerSave() { const q = readSave(), b = $('resumeBtn'); b.hidden = !q; $('host').classList.toggle('main', !q); if (q) b.textContent = `Continue at wave ${q.wave}${q.sim.s.coop ? ` with ${q.sim.s.players[1].name}` : ''}`; }
+const trouble = (ok) => ui.toast(ok ? 'Something went wrong. The wave starts again.' : 'The battle cannot continue. Reload the page to go on from the last wave.');
+
 // ------------------------------------------------------------ the battle behind the menu
 function startDemo() {
   world.reset();
   const sim = new Sim({ players: [{ name: '', hero: 'witch' }, { name: '', hero: 'storm' }], difficulty: 'story', seed: 5 }), s = sim.s;
   s.players.forEach((p) => (p.gold = 1e6)); s.wave = 5; s.auto = true;
-  for (const [k, x, z, a, b] of [['arrow', -8.2, -2.2, 0, 3], ['pyre', -14, -4.8, 3, 1], ['cauldron', -12.3, 1.2, 1, 2], ['storm', -5.6, 3.6, 3, 0], ['golem', 3.2, -5.3, 1, 2], ['tide', 1.6, -1.8, 0, 2], ['arrow', 7.9, -3.4, 3, 0], ['pyre', 7.3, 2.9, 0, 2], ['storm', 10.6, 3.9, 1, 2]]) {
+  for (const [k, x, z, a, b] of [['arrow', -13, 1.5, 0, 3], ['pyre', -7.5, 1, 3, 1], ['cauldron', -2.3, -4.2, 1, 2], ['storm', 3.3, 1.5, 3, 0], ['golem', 2.5, 4.6, 1, 2], ['tide', 7.5, 5, 0, 2], ['arrow', 7.6, 1.5, 3, 0], ['pyre', 14, -4.6, 0, 2], ['storm', -8, -1.4, 1, 2]]) {
     if (sim.cmd(0, { c: 'build', k, x, z })) { const t = s.towers[s.towers.length - 1]; for (let i = 0; i < a && i < 1; i++) sim.cmd(0, { c: 'up', id: t.id, p: 0 }); for (let i = 0; i < b; i++) sim.cmd(0, { c: 'up', id: t.id, p: 1 }); for (let i = 1; i < a; i++) sim.cmd(0, { c: 'up', id: t.id, p: 0 }); }
   }
-  s.players[0].x = s.players[0].tx = -3.9; s.players[0].z = s.players[0].tz = 3; s.players[1].x = s.players[1].tx = 8; s.players[1].z = s.players[1].tz = -2;
+  s.players[0].x = s.players[0].tx = -2; s.players[0].z = s.players[0].tz = 2.4; s.players[1].x = s.players[1].tx = 7.6; s.players[1].z = s.players[1].tz = 3.2;
   sim.startWave(); demo = { sim, acc: 0 }; sim.drain();
 }
 const mute = { play() {} }, quiet = { float() {}, coin() {} };
@@ -41,14 +50,18 @@ function demoStep(dt) {
 }
 
 // ------------------------------------------------------------ battle
-function onFrame(s, ev, meta, gap) { world.apply(s, gap); ui.apply(s, meta); for (const e of ev) { ui.event(e); world.event(e, audio, ui); } }
+function onFrame(s, ev, meta, gap) {
+  world.apply(s, gap); ui.apply(s, meta);
+  for (const e of ev) { try { ui.event(e); world.event(e, audio, ui); } catch (x) { console.error(x); } if (e[0] === 'won' && role !== 'guest') dropSave(); }
+}
 function begin(make) { demo = null; world.reset(); if (session) session.end(); session = make(); ui.start(session); $('status').hidden = true; show('game'); }
 function startHost() {
   const players = lobby.players.map((p) => ({ name: p.name, hero: p.hero }));
   if (link) link.send({ t: 'go' });
-  begin(() => new HostSession({ players, difficulty: lobby.difficulty, link, onFrame }));
+  dropSave();
+  begin(() => new HostSession({ players, difficulty: lobby.difficulty, link, onFrame, onSave: saveBattle, onTrouble: trouble }));
 }
-function quit() { if (session) session.end(); session = null; if (link) link.close(); link = null; ui.stop(); audio.battle = false; $('status').hidden = true; startDemo(); show('title'); }
+function quit() { if (session) session.end(); session = null; if (link) link.close(); link = null; ui.stop(); audio.battle = false; $('status').hidden = true; startDemo(); show('title'); offerSave(); }
 function status(text, ...btns) { $('statusText').textContent = text; $('statusBtns').replaceChildren(...btns.map(([t, f]) => h('button', { class: 'btn', onclick: f }, t))); $('status').hidden = false; }
 
 // ------------------------------------------------------------ lobby
@@ -64,15 +77,22 @@ const syncLobby = () => { drawLobby(); if (role === 'host' && link) link.send({ 
 function pickHero(k) { set.hero = k; save(); audio.play('click'); if (role === 'guest') link.send({ t: 'hero', k }); else { lobby.players[0].hero = k; syncLobby(); } }
 function openLobby(r) { role = r; lobby = { players: [{ name: set.name, hero: set.hero, ready: true }], difficulty: lobby ? lobby.difficulty : 'classic' }; show('lobby'); }
 
-function host() {
-  openLobby('host'); $('code').textContent = '·····'; $('codeNote').textContent = 'Opening a room'; drawLobby();
+function continueBattle() {
+  const q = readSave(); if (!q) return offerSave(); const s = q.sim.s;
+  role = s.coop ? 'host' : 'solo'; lobby = { players: s.players.map((p) => ({ name: p.name, hero: p.hero, ready: true })), difficulty: s.difficulty };
+  if (s.coop) host(true);
+  begin(() => new HostSession({ sim: q.sim, link, onFrame, onSave: saveBattle, onTrouble: trouble }));
+  if (s.coop) session.setAway(true);
+}
+function host(again) {
+  if (again !== true) openLobby('host'); $('code').textContent = '·····'; $('codeNote').textContent = 'Opening a room'; drawLobby();
   link = new HostLink();
   link.on = {
-    code: (c) => { lastCode = c; $('code').textContent = c; $('codeNote').textContent = /^http/.test(location.protocol) ? 'Send this code, or copy a link that fills it in.' : 'Your ally opens the same game file and types this code.'; $('copy').textContent = /^http/.test(location.protocol) ? 'Copy link' : 'Copy code'; },
-    fail: (e) => { $('codeNote').textContent = netError(e); },
+    code: (c) => { lastCode = c; if (session && session.away) status(`Send ${session.sim.s.players[1].name} the code ${c}. The battle waits for them.`, ['Play on alone', () => { session.setAway(true, true); $('status').hidden = true; }], ['Leave', quit]); $('code').textContent = c; $('codeNote').textContent = /^http/.test(location.protocol) ? 'Send this code, or copy a link that fills it in.' : 'Your ally opens the same game file and types this code.'; $('copy').textContent = /^http/.test(location.protocol) ? 'Copy link' : 'Copy code'; },
+    fail: (e) => { $('codeNote').textContent = netError(e); if (session && session.away) status(netError(e), ['Play on alone', () => { session.setAway(true, true); $('status').hidden = true; }], ['Leave', quit]); },
     joined: ({ name }) => {
       audio.play('bond');
-      if (session) { session.sim.s.players[1].name = name; session.setAway(false); $('status').hidden = true; link.send({ t: 'go' }); ui.toast(`${name} is back.`); return; }
+      if (session) { session.sim.s.players[1].name = name; if (lobby.players[1]) lobby.players[1].name = name; session.setAway(false); $('status').hidden = true; link.send({ t: 'go' }); ui.toast(`${name} is back.`); return; }
       const free = HERO_KEYS.find((k) => k !== lobby.players[0].hero); lobby.players[1] = { name, hero: free, ready: false }; syncLobby();
     },
     msg: (m) => {
@@ -108,7 +128,7 @@ function join(code) {
 // ------------------------------------------------------------ wiring
 const named = (f) => () => { audio.unlock(); set.name = cleanName($('name').value); save(); f(); };
 $('name').value = set.name; $('version').textContent = `Version ${VERSION}`;
-$('solo').onclick = named(() => { openLobby('solo'); drawLobby(); }); $('host').onclick = named(host); $('joinBtn').onclick = named(() => { show('join'); $('joinCode').focus(); });
+$('resumeBtn').onclick = named(continueBattle); $('solo').onclick = named(() => { openLobby('solo'); drawLobby(); }); $('host').onclick = named(() => host()); $('joinBtn').onclick = named(() => { show('join'); $('joinCode').focus(); });
 $('joinForm').onsubmit = (e) => { e.preventDefault(); const c = cleanCode($('joinCode').value); if (c.length < 5) { $('joinNote').textContent = 'The code has five characters.'; return; } join(c); };
 for (const b of document.querySelectorAll('.back')) b.onclick = () => { if (link) link.close(); link = null; lobby = null; show('title'); };
 $('go').onclick = () => { audio.unlock(); if (role === 'guest') link.send({ t: 'ready' }); else startHost(); };
@@ -128,14 +148,15 @@ $('vCalm').checked = set.calm; $('vCalm').onchange = (e) => { set.calm = e.targe
 addEventListener('beforeunload', (e) => { if (session && role !== 'guest' && session.sim.s.wave > 0 && !['won', 'lost'].includes(session.sim.s.phase)) e.preventDefault(); });
 
 ui.onSettings = () => { $('vMute').checked = !set.mute; audio.volume(); save(); }; $('vMute').checked = !set.mute; $('vMute').onchange = (e) => { set.mute = !e.target.checked; ui.onSettings(); };
-applySettings(); startDemo(); show('title');
+world.onLost = (gone) => { if (gone) status('The graphics card restarted. One moment.', ['Reload the page', () => location.reload()]); else $('status').hidden = true; };
+applySettings(); startDemo(); show('title'); offerSave();
 const invite = cleanCode(location.hash.slice(1)); if (invite.length === 5) { $('joinCode').value = invite; $('invited').hidden = false; $('joinBtn').textContent = 'Join room ' + invite; $('joinBtn').onclick = named(() => { show('join'); join(invite); }); }
 let prev = performance.now(), slow = 0;
 function loop(now) {
+  requestAnimationFrame(loop); // first, so that one bad frame cannot stop the game
   const dt = Math.min(0.1, (now - prev) / 1000); prev = now; if (demo) demoStep(dt);
   world.frame(dt); ui.frame(dt);
   if (set.quality === 'high' && dt > 0.045) { if (++slow === 150 && session) { ui.toast('Running slowly? Turn on Simple graphics in the menu.'); } } else slow = Math.max(0, slow - 0.3);
-  requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 // Read-only window for automated tests.

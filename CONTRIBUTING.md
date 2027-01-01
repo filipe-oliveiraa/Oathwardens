@@ -12,6 +12,12 @@ Edit `WAVES` in `src/sim/data.js`. Each group is `[enemy, count, seconds between
 
 Introduce a new enemy alone before mixing it with others.
 
+## Change the map
+
+1. Edit `WAYPOINTS` and `BLOCKERS` in `src/sim/map.js`. Keep neighbouring lanes at least 4.5 units apart, so a tower fits between them.
+2. Set `MAP_HP` with the [tuning steps](docs/balance.md#how-to-tune).
+3. Update the building spots in `startDemo()` in `src/main.js`, in `tools/playthrough.mjs` and in the tests. They fail when a spot is blocked.
+
 ## Add an enemy
 
 1. Add it to `ENEMIES` in `src/sim/data.js`.
