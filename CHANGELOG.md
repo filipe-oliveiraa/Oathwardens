@@ -4,6 +4,8 @@ What changed and why, newest first. Each entry names the reason, so a later chan
 
 ## Unreleased
 
+## 0.3.0 (2027-01-01)
+
 ### Characters and music
 
 - Replaced the block figures with animated characters based on the CC0 KayKit packs, with smaller heads and longer legs. Reason: the old ones looked like toys.
