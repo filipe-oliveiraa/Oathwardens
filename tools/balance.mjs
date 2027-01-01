@@ -1,6 +1,6 @@
 // Bots play the whole level. Usage: node tools/balance.mjs [runs]
 import { Sim } from '../src/sim/sim.js';
-import { TOWERS, WAVES, TICK, canUpgrade, towerCost } from '../src/sim/data.js';
+import { TOWERS, WAVES, TICK, canUpgrade, towerCost, upgradeCost } from '../src/sim/data.js';
 import { PATH, canBuild, BOUNDS, pathPos } from '../src/sim/map.js';
 
 // Good building spots, scored by how much road is within reach.
@@ -41,12 +41,12 @@ function makeBot(sim, pi, planName, rng) {
       const [k, path] = next.split(':');
       if (path === undefined) {
         if (sim.s.towers.length > 45) { step++; next = null; continue; }
-        if (p.gold < towerCost(k, sim.s.towers.filter((t) => t.owner === pi && t.k === k).length)) return;
+        if (p.gold < towerCost(k, sim.s.towers.filter((t) => t.owner === pi && t.k === k).length, sim.s.difficulty)) return;
         place(k); step++; next = null;
       } else {
         const t = sim.s.towers.filter((o) => o.owner === pi && o.k === k && canUpgrade(o, +path)).sort((a, b) => b.up[path] - a.up[path])[0];
         if (!t) { step++; next = null; continue; }
-        if (p.gold < TOWERS[k].paths[path].tiers[t.up[path]].cost) return;
+        if (p.gold < upgradeCost(k, +path, t.up[path], sim.s.difficulty)) return;
         sim.cmd(pi, { c: 'up', id: t.id, p: +path }); step++; next = null;
       }
     }
@@ -81,23 +81,21 @@ export function play({ plans, heroes = ['witch', 'storm'], difficulty = 'classic
   return { won: sim.s.phase === 'won', wave: sim.s.wave, lives: sim.s.lives, time: sim.s.time, sim };
 }
 
+// ------------------------------------------------------------------ report
 if (process.argv[1]?.endsWith('balance.mjs')) {
-  const runs = +process.argv[2] || 6, rows = [];
-  const line = (label, o) => {
-    const rs = Array.from({ length: runs }, (_, i) => play({ ...o, seed: i + 1 }));
-    const avg = (f) => rs.reduce((x, r) => x + f(r), 0) / runs;
-    rows.push({ battle: label, 'win %': Math.round(avg((r) => (r.won ? 100 : 0))), 'avg wave': +avg((r) => r.wave).toFixed(1), 'lives left': Math.round(avg((r) => r.lives)), min: +(avg((r) => r.time) / 60).toFixed(1),
-      'leaks by wave (avg)': Array.from({ length: 20 }, (_, w) => Math.round(avg((r) => (r.sim.s.leakBy || {})[w + 1] || 0))).join(' ') });
-  };
-  const good = ['mixed', 'tidestorm', 'firetar', 'shatter'];
+  const runs = +process.argv[2] || 12, rows = [], good = ['mixed', 'tidestorm', 'firetar', 'shatter'];
+  const battles = (o) => Array.from({ length: runs }, (_, i) => play({ ...o, seed: i + 1 }));
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const line = (battle, rs) => rows.push({ battle, 'win %': Math.round(mean(rs.map((r) => r.won * 100))), 'lives left %': Math.round(mean(rs.map((r) => (100 * r.lives) / r.sim.s.maxLives))), 'lives lost by wave': Array.from({ length: 20 }, (_, w) => Math.round(mean(rs.map((r) => (r.sim.s.leakBy || {})[w + 1] || 0)))).join(' ') });
   for (const d of ['story', 'classic', 'heroic']) {
-    for (const n of [...good, 'newbie']) line(`${d} solo ${n}`, { plans: [n], difficulty: d });
-    line(`${d} coop mixed+tidestorm`, { plans: ['mixed', 'tidestorm'], difficulty: d });
-    line(`${d} coop firetar+shatter`, { plans: ['firetar', 'shatter'], heroes: ['witch', 'frost'], difficulty: d });
-    line(`${d} coop newbie+newbie`, { plans: ['newbie', 'newbie'], difficulty: d });
+    for (const n of [...good, 'newbie']) line(`${d} solo ${n}`, battles({ plans: [n], difficulty: d }));
+    for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) line(`${d} duo ${good[i]} + ${good[j]}`, battles({ plans: [good[i], good[j]], heroes: [['witch', 'storm'], ['storm', 'frost'], ['frost', 'knight'], ['witch', 'knight'], ['storm', 'knight'], ['witch', 'frost']][rows.length % 6], difficulty: d }));
   }
-  for (const k of Object.keys(TOWERS)) line(`classic solo only-${k}`, { plans: ['only-' + k] });
-  for (const h of ['witch', 'storm', 'frost', 'knight']) line(`classic solo mixed, ${h}`, { plans: ['mixed'], heroes: [h] });
-  line('classic solo mixed, hero idle', { plans: ['mixed'], skill: 0 });
+  for (const k of Object.keys(TOWERS)) line(`classic solo only ${k}`, battles({ plans: ['only-' + k] }));
+  for (const h of ['witch', 'storm', 'frost', 'knight']) line(`classic solo all builds, ${h}`, good.flatMap((n) => battles({ plans: [n], heroes: [h] })));
+  line('classic solo mixed, hero idle', battles({ plans: ['mixed'], skill: 0 }));
   console.table(rows);
+  // What a tower gives back for its price, over many random builds.
+  const val = {}; for (let i = 1; i <= runs * 4; i++) for (const t of play({ plans: ['newbie'], seed: 500 + i }).sim.s.towers) { const v = (val[t.k] ||= [0, 0]); v[0] += t.dmg; v[1] += t.spent; }
+  console.table(Object.fromEntries(Object.entries(val).map(([k, v]) => [k, { 'damage per gold (random builds)': +(v[0] / v[1]).toFixed(1) }])));
 }

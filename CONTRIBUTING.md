@@ -1,0 +1,46 @@
+# Contributing
+
+Set up the project with the [quick start](README.md#quick-start). Read the [architecture](docs/architecture.md) before changing the rules or the network code.
+
+## Change a wave
+
+Edit `WAVES` in `src/sim/data.js`. Each group is `[enemy, count, seconds between, delay before it starts]`:
+
+```js
+[['ogre', 4, 3.5, 0], ['imp', 20, 0.35, 5]],
+```
+
+Introduce a new enemy alone before mixing it with others.
+
+## Add an enemy
+
+1. Add it to `ENEMIES` in `src/sim/data.js`.
+2. Add a model with the same key to `ENEMY_MODELS` in `src/render/models.js`. Models face +x.
+3. Add its colour to the `die` event in `src/render/world.js`.
+4. Use it in `WAVES`.
+
+The wave preview and the codex pick it up by themselves.
+
+## Add a tower
+
+1. Add it to `TOWERS` in `src/sim/data.js`, with two paths of three tiers.
+2. Add its attack to `towers()` in `src/sim/sim.js`. If it has a delayed hit, resolve it in `resolve()`.
+3. Add a model to `TOWER_DEF` in `src/render/models.js`.
+4. Draw its attack in `event()` in `src/render/world.js`.
+5. Extend the number keys in `src/ui/ui.js`, which stop at 6.
+
+The balance report and tests include it automatically as a single-tower build.
+
+## Add an effect
+
+The rules never touch graphics. Emit an event with `this.ev('name', ...)` in `sim.js`, and draw it in `event()` in `world.js`. Events also travel to the guest, so keep them small.
+
+## Before you push
+
+```bash
+npm test
+npm run build
+npm run test:online
+```
+
+After a balance change, also follow the [tuning steps](docs/balance.md#how-to-tune).

@@ -1,59 +1,63 @@
 // Every balance number in the game lives here. Run `npm run balance` after changing one.
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 export const TICK = 1 / 30;
 export const SELL = 0.75;
 export const MAX_LEVEL = 10;
 // Every copy of a tower you own makes the next one dearer, so variety pays.
 export const COPY_COST = 0.1;
-export const towerCost = (k, owned) => Math.round((TOWERS[k].cost * (1 + COPY_COST * owned)) / 5) * 5;
+const round5 = (n) => Math.round(n / 5) * 5;
+export const towerCost = (k, owned, diff = 'classic') => round5(TOWERS[k].cost * (1 + COPY_COST * owned) * DIFFICULTY[diff].cost);
+export const upgradeCost = (k, path, tier, diff = 'classic') => round5(TOWERS[k].paths[path].tiers[tier].cost * DIFFICULTY[diff].cost);
 export const PLATE = 4.5;
 export const MODES = ['first', 'last', 'strong', 'close'];
 
 export const DIFFICULTY = {
-  story: { name: 'Story', hp: 0.72, lives: 150, text: 'For a relaxed evening.' },
-  classic: { name: 'Classic', hp: 1, lives: 100, text: 'Mix your towers and use combos.' },
-  heroic: { name: 'Heroic', hp: 1.15, lives: 50, text: 'You will need each other.' },
+  // As in Bloons TD: difficulty changes lives, prices and speed. Enemy health stays the same.
+  story: { name: 'Story', lives: 200, cost: 0.85, speed: 0.9, text: 'Cheaper towers, slower enemies.' },
+  classic: { name: 'Classic', lives: 150, cost: 1, speed: 1, text: 'Mix your towers and use combos.' },
+  heroic: { name: 'Heroic', lives: 100, cost: 1.08, speed: 1.06, text: 'Dearer towers, faster enemies.' },
 };
 
 export const ECONOMY = {
   startSolo: 650, startCoop: 420, // per player
   coopIncome: 1.25,               // total income in co-op compared with solo, split in two
-  coopHp: 1.42,                   // two heroes and more gold, so enemies are tougher
+  coopHp: 1.55,                   // two heroes and more gold, so enemies are tougher
   clearBase: 90, clearStep: 9,
 };
 
+// leak = lives lost if it reaches the shrine unhurt. A wounded enemy costs proportionally less.
 // pa = physical armour, ma = magic armour. Magic armour blocks every status effect until it breaks.
 export const ENEMIES = {
   husk:    { name: 'Husk',          hp: 24,  speed: 2.5, pa: 0,   ma: 0,   gold: 8,  leak: 1,  size: 1,    text: 'The risen dead. No defences.' },
   imp:     { name: 'Cinder Imp',    hp: 15,  speed: 4.5, pa: 0,   ma: 0,   gold: 6,  leak: 1,  size: 0.8,  res: { fire: 0.5 }, text: 'Very fast. Takes half damage from fire.' },
   bone:    { name: 'Bone Knight',   hp: 30,  speed: 2.2, pa: 95,  ma: 0,   gold: 12, leak: 2,  size: 1.15, text: 'Physical armour shrugs off light hits like arrows. Use magic.' },
-  hex:     { name: 'Hexbound',      hp: 32,  speed: 2.4, pa: 0,   ma: 75,  gold: 12, leak: 2,  size: 1.1,  text: 'Magic armour blocks burns, slows and stuns. Use physical damage.' },
+  hex:     { name: 'Hexbound',      hp: 32,  speed: 2.4, pa: 0,   ma: 90,  gold: 12, leak: 2,  size: 1.1,  text: 'Magic armour blocks burns, slows and stuns. Use physical damage.' },
   garg:    { name: 'Gargoyle',      hp: 42,  speed: 3.0, pa: 0,   ma: 0,   gold: 13, leak: 2,  size: 1.1,  fly: true, text: 'Flies over surfaces. Stonewardens cannot reach it.' },
   brood:   { name: 'Broodmother',   hp: 105, speed: 1.9, pa: 0,   ma: 0,   gold: 16, leak: 5,  size: 1.45, split: ['spawn', 4], text: 'Bursts into four broodlings.' },
   spawn:   { name: 'Broodling',     hp: 12,  speed: 3.6, pa: 0,   ma: 0,   gold: 2,  leak: 1,  size: 0.6,  text: 'Small and quick.' },
   shaman:  { name: 'Grave Shaman',  hp: 62,  speed: 2.2, pa: 0,   ma: 70,  gold: 18, leak: 3,  size: 1.15, heal: 0.05, text: 'Heals everyone around it. Kill it first.' },
   ogre:    { name: 'Barrow Ogre',   hp: 260, speed: 1.55, pa: 260, ma: 0,   gold: 38, leak: 10, size: 1.8,  text: 'Huge, slow and armoured.' },
-  bell:    { name: 'The Bellwarden', hp: 800, speed: 1.35, pa: 900, ma: 0, gold: 180, leak: 40, size: 2.3, boss: true, text: 'Heavy physical armour. Its bell silences nearby towers.' },
-  king:    { name: 'The Hollow King', hp: 1300, speed: 1.15, pa: 1700, ma: 0, gold: 0, leak: 999, size: 2.8, boss: true, text: 'Swaps physical armour for magic armour as he weakens. If he reaches the shrine, it falls.' },
+  bell:    { name: 'The Bellwarden', hp: 800, speed: 1.35, pa: 900, ma: 0, gold: 180, leak: 80, size: 2.3, boss: true, text: 'Heavy physical armour. Its bell silences nearby towers.' },
+  king:    { name: 'The Hollow King', hp: 1200, speed: 1.15, pa: 1500, ma: 0, gold: 0, leak: 250, size: 2.8, boss: true, text: 'Swaps physical armour for magic armour as he weakens. Unhurt, he can end any battle.' },
 };
 export const ENEMY_KEYS = Object.keys(ENEMIES);
 
 // Waves: [enemy, count, seconds between, delay before the group starts]
-// Health grows quickly until wave 12, then more slowly while the waves themselves get bigger.
-export const hpScale = (w) => 1.1 ** Math.min(w - 1, 11) * 1.045 ** Math.max(0, w - 12);
+// Health grows quickly until wave 10, then slowly while the waves themselves get bigger.
+export const hpScale = (w) => 1.15 ** Math.min(w - 1, 9) * 1.02 ** Math.max(0, w - 10);
 export const WAVES = [
   [['husk', 10, 1.1, 0]],
   [['husk', 14, 0.85, 0]],
   [['imp', 10, 0.7, 0], ['husk', 8, 0.9, 5]],
   [['bone', 6, 1.5, 0], ['husk', 10, 0.8, 4]],
   [['hex', 7, 1.4, 0], ['imp', 10, 0.5, 6]],
-  [['husk', 26, 0.45, 0]],
-  [['garg', 8, 1.3, 0], ['bone', 6, 1.3, 5]],
+  [['husk', 30, 0.4, 0]],
+  [['garg', 9, 1.1, 0], ['bone', 7, 1.2, 5]],
   [['brood', 4, 2.8, 0], ['hex', 8, 1.1, 4]],
-  [['imp', 30, 0.3, 0], ['garg', 5, 1.2, 6]],
+  [['imp', 36, 0.25, 0], ['garg', 6, 1, 5]],
   [['bell', 1, 1, 2], ['husk', 16, 0.9, 0]],
-  [['shaman', 3, 3.5, 2], ['bone', 12, 0.9, 0]],
-  [['ogre', 3, 4.5, 0], ['imp', 16, 0.4, 5]],
+  [['shaman', 3, 3, 2], ['bone', 14, 0.8, 0]],
+  [['ogre', 4, 3.5, 0], ['imp', 20, 0.35, 5]],
   [['garg', 16, 0.75, 0], ['hex', 8, 1.1, 4]],
   [['brood', 8, 1.9, 0], ['shaman', 3, 3, 4]],
   [['husk', 34, 0.26, 0], ['bone', 14, 0.7, 4]],
@@ -187,7 +191,7 @@ export const HEROES = {
       { name: 'Glacier', cd: 11, r: 2.5, text: 'Covers the road in ice.' },
       { name: 'Deep Winter', cd: 60, r: 5.5, text: 'Breaks magic armour and freezes everything nearby.' }] },
   knight: { name: 'Oathblade', color: '#e0c27a', text: 'Breaks armour and inspires towers.',
-    attack: { dmg: 10, cd: 0.8, range: 2.6, type: 'phys' },
+    attack: { dmg: 14, cd: 0.8, range: 2.8, type: 'phys' },
     skills: [
       { name: 'Shield Slam', cd: 6, r: 2.1, text: 'Physical burst. Good against magic armour.' },
       { name: 'Rally', cd: 15, r: 5, text: 'Towers in the circle attack 40% faster for 6 seconds.' },

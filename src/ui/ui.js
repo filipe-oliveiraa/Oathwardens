@@ -1,4 +1,4 @@
-import { TOWERS, TOWER_KEYS, HEROES, ENEMIES, WAVES, COMBOS, MODES, SELL, ULT_LEVEL, CAST_RANGE, towerCost, towerStats, canUpgrade } from '../sim/data.js';
+import { TOWERS, TOWER_KEYS, HEROES, ENEMIES, WAVES, COMBOS, MODES, SELL, ULT_LEVEL, CAST_RANGE, towerCost, upgradeCost, towerStats, canUpgrade } from '../sim/data.js';
 import { canBuild } from '../sim/map.js';
 import { PLAYER_COLORS } from '../render/world.js';
 import { ICON } from './icons.js';
@@ -37,7 +37,7 @@ export class UI {
   }
   send(c) { if (!this.s) return; const ok = this.s.send(c); if (ok === false) this.audio.play('no'); else if (['ready', 'speed', 'auto', 'mode'].includes(c.c)) this.audio.play('click'); return ok; }
   gift() { if (this.snap && this.snap.p.length > 1) this.send({ c: 'gift', n: 50 }); }
-  cost(k) { return towerCost(k, this.snap.t.filter((t) => t[2] === this.me && TOWER_KEYS[t[1]] === k).length); }
+  cost(k) { return towerCost(k, this.snap.t.filter((t) => t[2] === this.me && TOWER_KEYS[t[1]] === k).length, this.snap.df); }
   pickTower(k) { if (!this.snap) return; if (this.mode && this.mode.k === k) return this.cancel(); if (this.snap.p[this.me].g < this.cost(k)) { this.audio.play('no'); this.toast(`${TOWERS[k].name} costs ${this.cost(k)} gold.`); return; } this.select(0); this.mode = { type: 'build', k }; this.audio.play('click'); }
   aim(n) {
     const p = this.snap && this.snap.p[this.me]; if (!p) return;
@@ -107,7 +107,7 @@ export class UI {
   panel(s) {
     const t = this.tower(); if (!t) { if (this.sel) this.select(0); return; }
     const k = TOWER_KEYS[t[1]], up = [t[5], t[6]], mine = t[2] === this.me, gold = s.p[this.me].g, st = towerStats(k, ...up), D = TOWERS[k];
-    const key = [t[0], up, t[7], t[8], mine, ...[0, 1].map((p) => canUpgrade({ up }, p) && gold >= D.paths[p].tiers[up[p]].cost)].join();
+    const key = [t[0], up, t[7], t[8], mine, ...[0, 1].map((p) => canUpgrade({ up }, p) && gold >= upgradeCost(k, p, up[p], s.df))].join();
     if (key !== this.panelKey) {
       this.panelKey = key;
       const P = D.paths.map((path, p) => {
@@ -116,7 +116,7 @@ export class UI {
         if (!nx) return h('div', { class: 'path done' }, top, h('p', {}, 'Mastered: ' + path.tiers[2].text));
         if (!can) return h('div', { class: 'path done' }, top, h('p', {}, 'Locked. This tower follows the other path.'));
         if (!mine) return h('div', { class: 'path done' }, top, h('p', {}, `Next: ${nx.name}`));
-        return h('button', { class: 'path', id: 'up' + p, disabled: gold < nx.cost, onclick: () => this.upgrade(p) }, top, h('strong', {}, nx.name), h('p', {}, nx.text), h('span', { class: 'cost' }, `${nx.cost} gold`), h('kbd', {}, p ? 'X' : 'Z'));
+        return h('button', { class: 'path', id: 'up' + p, disabled: gold < upgradeCost(k, p, up[p], s.df), onclick: () => this.upgrade(p) }, top, h('strong', {}, nx.name), h('p', {}, nx.text), h('span', { class: 'cost' }, `${upgradeCost(k, p, up[p], s.df)} gold`), h('kbd', {}, p ? 'X' : 'Z'));
       });
       $('panel').replaceChildren(h('div', { class: 'hd' }, h('img', { src: this.pics.tower[k], alt: '' }), h('div', {}, h('h2', {}, D.name), h('p', { id: 'pstats' })), h('button', { class: 'x', icon: 'close', 'aria-label': 'Close', onclick: () => this.select(0) })), ...P,
         mine ? h('div', { class: 'row' }, h('button', { id: 'mode', onclick: () => this.send({ c: 'mode', id: t[0] }) }, 'Aim: ' + MODE_TEXT[MODES[t[7]]]), h('button', { id: 'sell', onclick: () => { this.send({ c: 'sell', id: t[0] }); this.select(0); } }, `Sell for ${Math.floor(t[8] * SELL)}`)) : h('p', { class: 'note' }, `Built by ${s.p[t[2]].n}`));

@@ -2,7 +2,7 @@
 // All state is in `this.s` and is plain JSON, so a wave can be saved and restored.
 import {
   TICK, SELL, MAX_LEVEL, MODES, DIFFICULTY, ECONOMY, ENEMIES, ENEMY_KEYS, hpScale, WAVES, TOWERS,
-  TOWER_KEYS, HEROES, ULT_LEVEL, CAST_RANGE, heroPower, towerStats, towerCost, canUpgrade, PLATE,
+  TOWER_KEYS, HEROES, ULT_LEVEL, CAST_RANGE, heroPower, towerStats, towerCost, upgradeCost, canUpgrade, PLATE,
 } from './data.js';
 import { PATH_LEN, CELLS, CELL_POS, BOUNDS, pathPos, cellsNear, canBuild } from './map.js';
 
@@ -61,7 +61,7 @@ export class Sim {
     switch (c.c) {
       case 'build': {
         if (!TOWER_KEYS.includes(c.k) || !num(c.x) || !num(c.z)) return false;
-        const cost = towerCost(c.k, s.towers.filter((t) => t.owner === pi && t.k === c.k).length);
+        const cost = towerCost(c.k, s.towers.filter((t) => t.owner === pi && t.k === c.k).length, s.difficulty);
         if (p.gold < cost || !canBuild(c.x, c.z, s.towers)) return false;
         p.gold -= cost;
         const t = { id: s.nextId++, k: c.k, owner: pi, x: r2(c.x), z: r2(c.z), up: [0, 0], spent: cost,
@@ -74,9 +74,9 @@ export class Sim {
       case 'up': {
         const t = own();
         if (!t || (c.p !== 0 && c.p !== 1) || !canUpgrade(t, c.p)) return false;
-        const u = TOWERS[t.k].paths[c.p].tiers[t.up[c.p]];
-        if (p.gold < u.cost) return false;
-        p.gold -= u.cost; t.spent += u.cost; t.up[c.p]++;
+        const cost = upgradeCost(t.k, c.p, t.up[c.p], s.difficulty);
+        if (p.gold < cost) return false;
+        p.gold -= cost; t.spent += cost; t.up[c.p]++;
         t.st = towerStats(t.k, t.up[0], t.up[1]);
         this.auras();
         this.ev('up', t.id, t.x, t.z, Math.max(...t.up));
@@ -155,7 +155,7 @@ export class Sim {
 
   spawn(k, d = 0) {
     const s = this.s, E = ENEMIES[k];
-    const m = DIFFICULTY[s.difficulty].hp * (s.coop ? ECONOMY.coopHp : 1) * (E.boss ? 1 : hpScale(s.wave));
+    const m = (s.coop ? ECONOMY.coopHp : 1) * (E.boss ? 1 : hpScale(s.wave));
     const e = { id: s.nextId++, k, d, hp: E.hp * m, max: E.hp * m, pa: E.pa * m, pm: E.pa * m, ma: E.ma * m, mm: E.ma * m,
       slow: 1, slowT: 0, stun: 0, imm: 0, wet: 0, burn: 0, burnT: 0, bp: 0, bt: 0, pois: 0, poisT: 0, pp: 0, pt: 0,
       ab: 6, tele: 0, ph: 0, x: 0, z: 0 };
@@ -324,7 +324,7 @@ export class Sim {
       const st = t.st, src = { p: t.owner, t: t.id };
       t.cd += st.cd; t.n++;
       // Lead the target so that lobbed shots land where it will be.
-      const spd = e.stun > 0 ? 0 : ENEMIES[e.k].speed * (e.slowT > 0 ? e.slow : 1);
+      const spd = e.stun > 0 ? 0 : ENEMIES[e.k].speed * DIFFICULTY[s.difficulty].speed * (e.slowT > 0 ? e.slow : 1);
       const lead = (fl) => pathPos(e.d + spd * fl, {});
       if (t.k === 'arrow') {
         const es = st.shots === 1 ? [e] : s.enemies.filter((o) => o.hp > 0 && o.d >= 1.5 && Math.hypot(o.x - t.x, o.z - t.z) <= st.range + 0.3)
@@ -431,9 +431,9 @@ export class Sim {
       if (n === 1) this.lay(x, z, r, 'c', 0.45, 6, src);
       if (n === 2) { for (const e of this.near(x, z, r)) { e.ma = Math.max(0, e.ma - 70 * P); this.hit(e, 100 * P, 'frost', src); this.stun(e, 2.6); } this.element(x, z, r, 'frost', 20, src); }
     } else {
-      if (n === 0) for (const e of this.splash(x, z, r, 38 * P, 'phys', src)) this.stun(e, 0.3);
+      if (n === 0) for (const e of this.splash(x, z, r, 50 * P, 'phys', src)) this.stun(e, 0.3);
       if (n === 1) for (const t of s.towers) if (Math.hypot(t.x - x, t.z - z) <= r) t.rally = 6;
-      if (n === 2) for (const e of this.splash(x, z, r, 190 * P, 'phys', src)) this.stun(e, 1.5);
+      if (n === 2) for (const e of this.splash(x, z, r, 230 * P, 'phys', src)) this.stun(e, 1.5);
     }
   }
 
@@ -471,7 +471,7 @@ export class Sim {
 
   // ---------------------------------------------------------------- enemies
   enemies(dt) {
-    const s = this.s;
+    const s = this.s, pace = DIFFICULTY[s.difficulty].speed;
     for (const e of [...s.enemies]) {
       if (e.hp <= 0) continue;
       const E = ENEMIES[e.k];
@@ -485,11 +485,12 @@ export class Sim {
         if (e.ab <= 0) { e.ab = 2.5; this.ev('heal', e.id); for (const o of this.near(e.x, e.z, 3.2)) if (!ENEMIES[o.k].boss) o.hp = Math.min(o.max, o.hp + o.max * E.heal); }
       }
       if (e.tele > 0) continue; // a boss stands still while it raises its bell
-      e.d += E.speed * (e.slowT > 0 ? e.slow : 1) * dt;
+      e.d += E.speed * pace * (e.slowT > 0 ? e.slow : 1) * dt;
       pathPos(e.d, tmp); e.x = tmp.x; e.z = tmp.z;
       if (e.d >= PATH_LEN - 0.6) {
+        const left = (e.hp + e.pa + e.ma) / (e.max + e.pm + e.mm);
         e.hp = 0;
-        const n = Math.min(s.lives, E.leak);
+        const n = Math.min(s.lives, Math.max(1, Math.ceil(E.leak * left)));
         s.lives -= n; s.leaked += n; (s.leakBy ||= {})[s.wave] = (s.leakBy[s.wave] || 0) + n;
         this.ev('leak', n, e.id);
       }

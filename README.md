@@ -1,60 +1,74 @@
 # Oathwardens
 
-A two-player online co-op tower defence for the browser. Towers, one hero each, and elements that react on the road: oil and fire, water and lightning, poison and a spark.
+A two-player online co-op tower defence for the browser. You each command a hero, build towers, and combine elements on the road: oil and fire, water and lightning, poison and a spark.
 
-One level, 20 waves, two bosses, three difficulties. Also playable alone.
+![A battle with an electrified road and a detonation](docs/battle.jpg)
 
-## Play
+One level, 20 waves, two bosses, three difficulties. You can also play alone.
+
+## Quick start
+
+You need Node.js 22 or newer.
 
 ```bash
 npm install
 npm run build
 ```
 
-Open `dist/index.html`. It is a single file, so it runs from any web host or by double-click. One player hosts and shares the five-letter code, the other joins with it. Both need the same version.
+Open `dist/index.html`. It is one self-contained file, so it runs by double-click or from any web host.
+
+To play together, one of you picks **Host a game for two** and shares the five-letter code. The other picks **Join with a code**. You both need the same version of the game.
+
+## Controls
 
 | Input | Action |
 |---|---|
-| 1 to 6, click | Build (hold Shift to place several) |
-| Click a tower, Z or X | Upgrade its first or second path |
+| 1 to 6, then click | Build a tower. Hold Shift to place several |
+| Click a tower, then Z or X | Upgrade its first or second path |
 | Right-click | Move your hero |
-| Q, W, E | Aim a skill, then click. Press twice to cast at the cursor |
-| Space | Ready, or change speed during a wave |
+| Q, W, E, then click | Cast a skill. Press the key twice to cast at the cursor |
+| Space | Ready for the next wave. During a wave, change speed |
 | G, F, H | Gift 50 gold, ping the map, send a heart |
-| C, Esc | Codex, pause |
+| C | Codex: combos and enemies |
+| Esc | Cancel, or pause for both players |
+| Mouse wheel | Zoom |
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run build` | Builds `dist/index.html` |
+| `npm run dev` | Builds once and serves it on http://127.0.0.1:5173. Run it again after a change |
+| `npm test` | Tests the rules, hostile input and balance targets |
+| `npm run balance 24` | Bots play 24 battles per strategy and print win rates |
+| `npm run test:online` | Two real browsers play together through a local matchmaking server |
+| `npm run test:play` | A bot plays a whole battle with real clicks and keys |
+
+The last two need a Chromium browser: run `npx playwright install chromium`, or set `CHROME` to the path of one you have. Build first, because they test `dist/index.html`.
 
 ## Publish on GitHub Pages
 
-In the repository settings, set Pages to deploy from GitHub Actions, then push to `main`. The workflow runs the tests, builds and deploys. From a web address, the host gets a link that fills in the code for the other player.
+1. In the repository, open **Settings > Pages** and set **Source** to **GitHub Actions**.
+2. Push to `main`, or run **Test and deploy** from the Actions tab.
 
-## How it is put together
+Private repositories need a paid GitHub plan for Pages. Once the game has a web address, the host gets an invite link that fills in the room code.
 
-| Path | What it does |
+## Troubleshooting
+
+| Problem | What to try |
 |---|---|
-| `src/sim/data.js` | Every balance number: towers, enemies, waves, heroes, economy |
-| `src/sim/sim.js` | The battle rules. No graphics, network or timers |
-| `src/sim/map.js` | Road, blocked areas, surface cells |
-| `src/session.js`, `src/net.js` | Host and guest sessions, room codes |
-| `src/render/` | three.js scene, models, surface shader, effects |
-| `src/ui/`, `src/audio.js` | Interface and synthesised sound |
-| `tools/balance.mjs` | Bots that play the level and report win rates |
+| "No room with that code" | Check the code. The host must still have the room open |
+| "Different versions of the game" | Reload the page, or send the same file again |
+| "Could not connect directly" | Turn off a VPN, or try another network. You can also [run your own matchmaking server](docs/architecture.md#matchmaking) |
+| The game is slow | Pause and turn on **Simple graphics** |
+| "3D graphics are off" | Turn on hardware acceleration in the browser settings |
 
-The host's browser owns the battle. It runs the rules 30 times a second and sends the state to the guest about 15 times a second. The guest sends only requests, and the host checks each one, so a guest cannot spend gold they do not have or sell the host's towers.
+## More documentation
 
-Room codes use the public PeerJS server to introduce the two browsers. Game data then travels directly between them, or through the PeerJS relay when a direct path fails. To use your own server, add `?peer=host:port` to the address on both sides.
-
-If the host closes the tab, the battle ends. If the guest drops, the battle waits and they can rejoin with the same code.
-
-## Test and balance
-
-```bash
-npm test               # rules, hostile input, balance guard
-npm run balance 24     # 24 bot battles per strategy
-npm run test:online    # two real browsers; set CHROME to an installed browser if needed
-```
-
-Targets when tuning: a varied build should beat any single-tower build on Classic, and two players with different builds should win more often than one.
+- [Architecture](docs/architecture.md): how the code fits together and how online play works
+- [Balance guide](docs/balance.md): the design rules, targets and how to tune the numbers
+- [Contributing](CONTRIBUTING.md): how to add a tower, an enemy or a wave
 
 ## Licences of bundled parts
 
-three.js and PeerJS are MIT. The fonts Grenze Gotisch and Alegreya Sans use the SIL Open Font License.
+three.js and PeerJS use the MIT licence. The fonts Grenze Gotisch and Alegreya Sans use the SIL Open Font License.

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim } from '../src/sim/sim.js';
-import { TICK, TOWERS, WAVES, ENEMIES, canUpgrade, towerStats, towerCost } from '../src/sim/data.js';
+import { TICK, TOWERS, WAVES, ENEMIES, canUpgrade, towerStats, towerCost, upgradeCost, DIFFICULTY } from '../src/sim/data.js';
 import { PATH_LEN, PATH, CELLS, canBuild, cellsNear, pathPos } from '../src/sim/map.js';
 import { play } from '../tools/balance.mjs';
 
@@ -16,6 +16,14 @@ test('a fast enemy keeps its travel time through corners', () => {
   assert.ok(Math.abs(t - (PATH_LEN - 0.6) / (keep * 10)) <= TICK * 1.01, String(t)); assert.equal(e.hp, 0);
 });
 test('path samples are evenly spaced', () => { for (let i = 1; i < PATH.length; i++) assert.ok(Math.abs(Math.hypot(PATH[i][0] - PATH[i - 1][0], PATH[i][1] - PATH[i - 1][1]) - 0.25) < 0.02); });
+test('a wounded enemy costs fewer lives when it leaks', () => {
+  const leak = (hurt) => { const s = mk(1), e = foe(s, 'bell', PATH_LEN - 1); e.hp *= hurt; e.pa *= hurt; while (s.s.enemies.length) s.enemies(TICK); return 150 - s.s.lives; };
+  assert.equal(leak(1), ENEMIES.bell.leak); assert.equal(leak(0.2), ENEMIES.bell.leak * 0.2); assert.equal(leak(0.0001), 1);
+});
+test('difficulty changes lives, prices and speed, not health', () => {
+  const far = {}; for (const d in DIFFICULTY) { const s = mk(1, { difficulty: d }), e = foe(s, 'husk', 5); assert.equal(e.max, ENEMIES.husk.hp); s.enemies(1); far[d] = e.d; }
+  assert.ok(far.story < far.classic && far.classic < far.heroic); assert.ok(towerCost('arrow', 0, 'story') < towerCost('arrow', 0) && upgradeCost('arrow', 0, 2, 'heroic') > upgradeCost('arrow', 0, 2));
+});
 test('"first" targets progress, not distance', () => {
   const s = mk(1); s.cmd(0, { c: 'build', k: 'arrow', x: -12, z: -4.5 }); const t = s.s.towers[0];
   const near = foe(s, 'husk', 12), far = foe(s, 'husk', 15); assert.equal(s.target(t), far); t.mode = 1; assert.equal(s.target(t), near);
@@ -36,7 +44,14 @@ test('bad or hostile commands are refused', () => {
 });
 test('gold is never created by gifts or resale', () => { const s = mk(2), sum = () => s.s.players[0].gold + s.s.players[1].gold, a = sum(); s.cmd(0, { c: 'gift', n: 50 }); assert.equal(sum(), a); s.cmd(0, { c: 'build', k: 'arrow', x: -12, z: -4.5 }); s.cmd(0, { c: 'sell', id: s.s.towers[0].id }); assert.ok(sum() < a); });
 test('a wave starts only when both players are ready', () => { const s = mk(2); s.cmd(0, { c: 'ready' }); assert.equal(s.s.phase, 'build'); s.cmd(1, { c: 'ready' }); assert.equal(s.s.phase, 'wave'); });
-test('retry brings back the state from before the wave', () => { const s = mk(1); s.cmd(0, { c: 'build', k: 'arrow', x: -12, z: -4.5 }); s.cmd(0, { c: 'ready' }); s.s.lives = 1; run(s, 60); if (s.s.phase !== 'lost') { s.s.lives = 0; s.step(); } s.retryWave(); assert.equal(s.s.phase, 'build'); assert.equal(s.s.wave, 0); assert.equal(s.s.lives, 100); assert.equal(s.s.towers.length, 1); });
+test('retry brings back the state from before the wave', () => { const s = mk(1); s.cmd(0, { c: 'build', k: 'arrow', x: -12, z: -4.5 }); s.cmd(0, { c: 'ready' }); s.s.lives = 1; run(s, 60); if (s.s.phase !== 'lost') { s.s.lives = 0; s.step(); } s.retryWave(); assert.equal(s.s.phase, 'build'); assert.equal(s.s.wave, 0); assert.equal(s.s.lives, 150); assert.equal(s.s.towers.length, 1); });
 test('the same seed gives the same battle', () => { const a = play({ plans: ['mixed'], seed: 3 }), b = play({ plans: ['mixed'], seed: 3 }); assert.deepEqual([a.won, a.lives, a.time], [b.won, b.lives, b.time]); });
 test('wave data is valid and there is room to build', () => { assert.equal(WAVES.length, 20); for (const w of WAVES) for (const [k] of w) assert.ok(ENEMIES[k]); assert.ok(CELLS > 60); assert.ok(cellsNear(at(30).x, at(30).z, 1).length); let n = 0; for (let x = -19; x < 19; x += 1.7) for (let z = -10; z < 10; z += 1.7) n += canBuild(x, z, []); assert.ok(n > 60); });
-test('balance: story is winnable, and a varied build beats arrows alone on classic', () => { const rate = (o) => { let l = 0; for (let i = 1; i <= 8; i++) l += play({ ...o, seed: i }).lives; return l / 8; }; assert.ok(rate({ plans: ['mixed'], difficulty: 'story' }) > 120); assert.ok(rate({ plans: ['mixed'] }) > rate({ plans: ['only-arrow'] })); });
+test('balance: story is safe, duos win classic, and variety beats every single-tower build', () => {
+  const lives = (o) => { let l = 0; for (let i = 1; i <= 10; i++) { const r = play({ ...o, seed: i }); l += r.lives / r.sim.s.maxLives; } return l / 10; };
+  const mixed = lives({ plans: ['mixed'] });
+  assert.ok(lives({ plans: ['newbie'], difficulty: 'story' }) > 0.8);
+  assert.ok(lives({ plans: ['mixed', 'tidestorm'] }) > 0.6);
+  for (const k in TOWERS) assert.ok(mixed > lives({ plans: ['only-' + k] }), k);
+  assert.equal(lives({ plans: ['mixed'], skill: 0 }), 0, 'an idle hero should lose');
+});
