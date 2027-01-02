@@ -4,6 +4,8 @@ What changed and why, newest first. Each entry names the reason, so a later chan
 
 ## Unreleased
 
+## 0.5.1 (2027-01-02)
+
 Protocol 5.
 
 ### First battle
