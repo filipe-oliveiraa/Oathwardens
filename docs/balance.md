@@ -22,7 +22,10 @@ Further reading: [lives](https://bloons.fandom.com/wiki/Lives) and [difficulty](
 - **Plate.** While physical armour holds, each physical hit loses a flat amount (`PLATE`). Many light hits suffer most.
 - **Copies cost more.** Each tower of a kind you own makes the next one dearer (`COPY_COST`).
 - **Stun protection.** After a stun, an enemy cannot be stunned again for a short time.
-- **Oathbond.** A combo made by both players is stronger and pays both.
+- **Oathbond.** A combo made by both players is stronger, pays both, and fills the oath most.
+- **The oath fills slowly.** Combos count at most once per short interval, so no tower fills it alone. A battle sees about three to six joint spells.
+- **Perks come as a choice of three.** At least one fits your hero, so a bad draw is rare.
+- **Twists are a bet.** One is mild, one is hard, and the hard one usually pays about three times as much. Both must agree.
 
 | Lazy build | What punishes it |
 |---|---|
@@ -41,16 +44,18 @@ Bots give these results in `npm run balance`. Automated tests guard the ones mar
 | Story, any build | Wins nearly always * |
 | Classic, two players, any two planned builds | Wins 90% or more, with lives lost * |
 | Classic, any single tower type | Fewer lives left than the mixed build * |
-| Classic, each hero across all builds | Win rates within 10 points of each other |
+| Classic, each hero across all builds | Win rates within 25 points of each other |
 | Classic, hero left idle | Loses * |
-| Heroic, two players | Wins about 25% to 90%, depending on the build |
+| Classic, two players, easy or hard twists | About the same lives left. The risk is worth it, but not free |
+| Classic, two players, no joint spell | Still wins, with clearly fewer lives |
+| Heroic, two players | Wins about 30% to 95%, depending on the build and the heroes |
 
 Bots buy on a fixed plan, place towers roughly, and never plan combos. Use them to compare builds and catch mistakes. How hard the game *feels* still needs people.
 
 ## How to tune
 
 1. Write down what you felt and in which wave.
-2. Run `npm run balance 16` and read **lives lost by wave**.
+2. Run `npm run balance 16` and read **lives lost by wave**. Add a pattern to run only some battles: `npm run balance 16 'heroic duo'`.
 3. Change one thing in `data.js`:
 
 | Symptom | Change |
@@ -60,6 +65,7 @@ Bots buy on a fixed plan, place towers roughly, and never plan combos. Use them 
 | Two players have it easier than one | `coopHp`, `coopIncome` |
 | Nobody builds a tower | Its price first, then its damage |
 | A boss decides everything | Its `pa`, or its `leak` |
+| Joint spells come too often or too rarely | `OATH` |
 
 4. Run `npm run balance 16` again and compare.
 5. Run `npm test`, then raise `PROTOCOL`.

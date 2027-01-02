@@ -53,7 +53,7 @@
 <section id="game" hidden>
   <header>
     <div id="shrine" title="Shrine health"><span class="ic" data-i="heart"></span><b id="lives"></b><span class="track"><i id="lifebar"></i></span></div>
-    <div id="waves"><b id="wave"></b><span id="waveOf"></span></div>
+    <div id="waves"><b id="wave"></b><span id="waveOf"></span><span id="twist" hidden></span></div>
     <div id="nextBox"><span id="nextLabel"></span><div id="next"></div></div>
     <div id="purse">
       <div id="ally"><span id="allyName"></span><b id="allyGold"></b></div>
@@ -67,8 +67,9 @@
   <div id="toasts" role="status"></div>
   <div id="tip" hidden><p></p><button class="link">Hide tips</button></div>
   <aside id="panel" hidden></aside>
+  <section id="choice" hidden aria-live="polite"><h2></h2><p></p><div></div></section>
   <footer id="bar">
-    <div id="me"><div id="portrait"><img id="face" alt=""><span id="level"></span></div><div id="skills"></div></div>
+    <div id="me"><div id="portrait"><img id="face" alt=""><span id="level"></span></div><div id="skills"></div><button id="oath" aria-label="Joint spell"><span id="oathFill"></span><span id="oathText">0%</span><kbd>R</kbd></button></div>
     <div id="cards"></div>
     <div id="ctl"><div id="emotes"></div><button id="ready"><span id="readyText"></span><kbd>Space</kbd></button><div class="row"><button id="speed" aria-label="Game speed">1x</button><button id="auto" aria-pressed="false">Auto start</button></div></div>
   </footer>
@@ -81,7 +82,7 @@
   <label>Screen shake <input type="range" id="vShake" min="0" max="1" step="0.1"></label>
   <label class="ck"><input type="checkbox" id="vCalm"> Calm effects, no shake</label>
   <label class="ck"><input type="checkbox" id="vLow"> Simple graphics, runs faster</label>
-  <p class="note">Right-click moves your hero. Q, W, E cast. 1 to 6 build. Z and X upgrade. F pings the map. H sends a heart. M turns music on or off. G gifts gold. Mouse wheel zooms.</p>
+  <p class="note">Right-click moves your hero. Q, W, E cast. 1 to 6 build. Z and X upgrade. R calls the oath. F pings the map. H sends a heart. M turns music on or off. G gifts gold. Mouse wheel zooms.</p>
   <div class="row"><button id="leave" class="btn">Leave battle</button><button id="codexPause" class="btn">Codex</button><button id="resume" class="btn main">Resume</button></div></div></div>
 
 <div id="end" class="veil" hidden><div class="sheet small"><h2 id="endTitle"></h2><p id="endText"></p><div id="stats"></div><div class="row"><button id="endLeave" class="btn">Main menu</button><button id="again" class="btn">New battle</button><button id="retry" class="btn main">Retry this wave</button></div></div></div>
@@ -91,6 +92,7 @@
 <div id="codex" class="veil" hidden><div class="sheet"><button id="codexClose" class="btn">Close</button><h2>Codex</h2>
   <h3>Combine what lies on the road</h3><ul id="combos"></ul>
   <p>When you and your ally each bring half of a combo, it becomes an <b>Oathbond</b>: 30% stronger, with gold for both of you.</p>
+  <h3>The oath</h3><p>Combos and cleared waves fill the ring beside your skills. When it is full, press R. If your ally presses R within two seconds, you cast a joint spell together at the spot the second of you points to. Every pair of heroes has its own.</p><ul id="pacts"></ul>
   <h3>Two kinds of armour</h3><p>The white bar is physical armour and the blue bar is magic armour. Each only stops its own kind of damage. While magic armour holds, nothing can be slowed, burned, poisoned or stunned.</p>
   <h3>Enemies</h3><ul id="foes"></ul></div></div>
 

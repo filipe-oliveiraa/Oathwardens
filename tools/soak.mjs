@@ -16,7 +16,7 @@ for (let n = 0; n < battles; n++) {
   await p.evaluate((spots) => {
     const ses = window.__oath.session, sim = ses.sim, s = sim.s; ses.speed = 14; s.auto = true; const kinds = ['arrow', 'pyre', 'cauldron', 'golem', 'storm', 'tide'];
     window.__bot = setInterval(() => {
-      const me = s.players[0]; if (s.phase === 'build') ses.send({ c: 'ready' });
+      const me = s.players[0], foe = s.enemies[0]; if (me.offer) ses.send({ c: 'perk', k: me.offer[0] }); if (s.omen) ses.send({ c: 'omen', i: s.wave % 2 }); if (s.phase === 'build') ses.send({ c: 'ready' }); if (s.oath >= 100 && foe) ses.send({ c: 'oath', x: foe.x, z: foe.z });
       if (Math.random() < 0.5) ses.send({ c: 'build', k: kinds[Math.floor(Math.random() * 6)], x: spots[Math.floor(Math.random() * spots.length)][0], z: spots[Math.floor(Math.random() * spots.length)][1] });
       for (const t of s.towers) if (Math.random() < 0.3) ses.send({ c: 'up', id: t.id, p: Math.random() < 0.6 ? 0 : 1 });
       if (s.towers.length > 12 && Math.random() < 0.05) ses.send({ c: 'sell', id: s.towers[0].id });

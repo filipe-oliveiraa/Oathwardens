@@ -28,11 +28,11 @@ flowchart LR
 | `src/net.js` | Room codes, connection, heartbeat, error messages |
 | `src/render/world.js` | Scene, camera, and turning events into effects |
 | `src/render/actors.js` | Animated characters, from `characters.bin` and `characters.json` |
-| `src/render/models.js`, `surface.js`, `fx.js` | Towers and scenery from simple shapes, the road shader, particles |
+| `src/render/models.js`, `surface.js`, `fx.js` | Towers from building pieces, scenery from simple shapes, the road shader, particles |
 | `src/ui/ui.js` | Battle interface and input |
 | `src/main.js` | Menus, rooms and settings. Connects everything |
 | `src/audio.js` | Sound effects and the score, synthesised in the browser |
-| `tools/bake_characters.py` | Builds the character files from the KayKit packs |
+| `tools/bake_characters.py`, `bake_towers.py` | Build the character files and the building pieces from the KayKit packs |
 | `tools/build.mjs` | Bundles code, styles and fonts into one HTML file |
 
 ## The simulation
@@ -49,6 +49,8 @@ flowchart LR
 
 All state lives in `sim.s` as plain JSON. That is how **Retry this wave** works: the state is saved as text when a wave starts. The same seed and commands always give the same battle, so bots and tests are repeatable.
 
+Between waves the rules can wait for a choice. `offer` is a player's three perks, and `omen` holds the two twists and both votes. The next wave cannot start while either is open. A joint spell needs two `oath` commands close together. `vow` remembers the first one.
+
 Surfaces are not free shapes. The road is split into cells one unit long, and each cell holds one surface at most. This keeps the rules fast and a snapshot small: the whole road is one short string.
 
 ## Characters
@@ -64,6 +66,10 @@ Each kind of character is one mesh, drawn once per copy by the graphics card. `A
 | `act` | Hero attacks, and a boss raising its bell |
 | `idle`, `ult` | Heroes only |
 
+## Towers
+
+`TOWER_DEF` in `src/render/models.js` assembles each tower from building pieces and simple shapes, once per tier and path, and keeps the result. The Stonewarden borrows a golem from `Actors` and gives it back when the tower is sold.
+
 ## Scenery
 
 `buildGround()` and `buildProps()` in `src/render/world.js` paint the ground and place everything around the road. `PROPS` in `src/render/models.js` holds the shapes, and `GLOWS` holds the parts that shine. Mist, the portal, the pool and the light shafts are small shaders. Mist stays outside the battlefield, and nothing tall stands in front of the road. The two statues are characters in a stone colour.
@@ -76,7 +82,7 @@ Blocked areas come from `BLOCKERS` in `src/sim/map.js`, so what you see and wher
 |---|---|
 | The rules throw an error | `HostSession` goes back to the start of the wave. After three faults it pauses |
 | One frame fails to draw | It is skipped. The next one is already scheduled |
-| The host's tab closes or crashes | The start of each wave is saved in the browser. The title screen offers **Continue**, with a new room code for the ally |
+| The host's tab closes or crashes | The start of each wave is saved in the browser. The title screen offers **Continue**, with a new room code for the ally. It costs a retry, so closing the tab is not a way around the limit |
 | The graphics card resets | The game waits and carries on when it returns |
 | The page runs for hours | Meshes and materials made during play are shared or reused. `npm run test:soak` checks that nothing grows |
 
@@ -136,8 +142,8 @@ Raise `PROTOCOL` in `src/sim/data.js` whenever snapshots, commands or balance nu
 | The host owns the battle | One source of truth, no server to pay for | The battle stops if the host leaves, and the guest feels a small delay |
 | Full snapshots instead of changes only | A lost connection heals itself, and rejoining is trivial | More data per second |
 | One HTML file | Works by double-click and can be sent as a file | The whole game downloads again on every update |
-| Characters from a CC0 pack, restyled by a script | Real animation without an artist, and a consistent look | Most of the 3.7 MB page |
-| Towers, effects, sound and music made in code | Small, and easy to change | Less detail than hand-made art |
+| Characters from a CC0 pack, restyled by a script | Real animation without an artist, and a consistent look | Most of the 4.1 MB page |
+| Scenery, effects, sound and music made in code | Small, and easy to change | Less detail than hand-made art |
 | The rules know nothing about graphics | Bots can play hundreds of battles in seconds | Every visual effect needs an event |
 
 Two implementation notes that are easy to undo by accident:

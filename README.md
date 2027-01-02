@@ -6,7 +6,7 @@ A two-player online co-op tower defence for the browser. You each command a hero
 
 ![The final wave: the Hollow King and his skeletons, with a poison puddle exploding](docs/battle.jpg)
 
-One level, 20 waves, two bosses, three difficulties. You can also play alone.
+One level, 20 waves, two bosses, three difficulties. Between waves you pick perks for your hero and agree on twists. You can also play alone.
 
 ## Quick start
 
@@ -29,6 +29,7 @@ To play together, one of you picks **Host a game for two** and shares the five-l
 | Click a tower, then Z or X | Upgrade its first or second path |
 | Right-click | Move your hero |
 | Q, W, E, then click | Cast a skill. Press the key twice to cast at the cursor |
+| R | Joint spell, when the ring is full. Both press it within two seconds |
 | Space | Ready for the next wave. During a wave, change speed |
 | G, F, H | Gift 50 gold, ping the map, send a heart |
 | M | Music on or off. Volume is in the pause menu |
@@ -65,7 +66,7 @@ Private repositories need a paid GitHub plan for Pages. Once the game has a web 
 | "No room with that code" | Check the code. The host must still have the room open |
 | "Different versions of the game" | Reload the page, or send the same file again |
 | "Could not connect directly" | Turn off a VPN, or try another network. You can also [run your own matchmaking server](docs/architecture.md#matchmaking) |
-| The game closed in the middle of a battle | The host opens it again and picks **Continue**. At most one wave is lost |
+| The game closed in the middle of a battle | The host opens it again and picks **Continue**. At most one wave is lost. It costs a retry on Classic and works once on Heroic |
 | The game is slow | Pause and turn on **Simple graphics** |
 | "3D graphics are off" | Turn on hardware acceleration in the browser settings |
 
@@ -73,12 +74,12 @@ Private repositories need a paid GitHub plan for Pages. Once the game has a web 
 
 - [Architecture](docs/architecture.md): how the code fits together and how online play works
 - [Balance guide](docs/balance.md): the design rules, targets and how to tune the numbers
-- [Contributing](CONTRIBUTING.md): how to add a tower, an enemy or a wave
+- [Contributing](CONTRIBUTING.md): how to add a tower, an enemy, a wave, a perk or a twist
 - [Releasing](docs/releasing.md): versions, patch notes and publishing
 - [Changelog](CHANGELOG.md): what changed and why
 
 ## Credits and licences
 
-Most characters are based on the [Adventurers](https://kaylousberg.itch.io/kaykit-adventurers) and [Skeletons](https://kaylousberg.itch.io/kaykit-skeletons) packs by Kay Lousberg, released under CC0. We changed their proportions, colours and equipment. The music is original.
+Most characters are based on the [Adventurers](https://kaylousberg.itch.io/kaykit-adventurers) and [Skeletons](https://kaylousberg.itch.io/kaykit-skeletons) packs by Kay Lousberg, released under CC0. We changed their proportions, colours and equipment. Towers use pieces of his [Medieval Hexagon](https://kaylousberg.itch.io/kaykit-medieval-hexagon) and [Halloween Bits](https://kaylousberg.itch.io/halloween-bits) packs, also CC0. The music is original.
 
 three.js and PeerJS use the MIT licence. The fonts Grenze Gotisch and Alegreya Sans use the SIL Open Font License.

@@ -1,5 +1,5 @@
 // Every balance number in the game lives here. Run `npm run balance` after changing one.
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 export const TICK = 1 / 30;
 export const SELL = 0.75;
 export const MAX_LEVEL = 10;
@@ -13,15 +13,16 @@ export const MODES = ['first', 'last', 'strong', 'close'];
 
 export const DIFFICULTY = {
   // As in Bloons TD: difficulty changes lives, prices and speed. Enemy health stays the same.
-  story: { name: 'Story', lives: 200, cost: 0.85, speed: 0.9, text: 'Cheaper towers, slower enemies.' },
-  classic: { name: 'Classic', lives: 150, cost: 1, speed: 1, text: 'Mix your towers and use combos.' },
-  heroic: { name: 'Heroic', lives: 100, cost: 1.08, speed: 1.06, text: 'Dearer towers, faster enemies.' },
+  // retries: how often a lost wave can be tried again. -1 means always.
+  story: { name: 'Story', lives: 200, cost: 0.85, speed: 0.9, retries: -1, text: 'Cheaper towers, slower enemies. Retry as often as you like.' },
+  classic: { name: 'Classic', lives: 150, cost: 1, speed: 1, retries: 3, text: 'Mix your towers and use combos. Three retries.' },
+  heroic: { name: 'Heroic', lives: 100, cost: 1.08, speed: 1.06, retries: 0, text: 'Dearer towers, faster enemies. No retries.' },
 };
 
 export const ECONOMY = {
   startSolo: 650, startCoop: 420, // per player
   coopIncome: 1.25,               // total income in co-op compared with solo, split in two
-  coopHp: 1.55,                   // two heroes and more gold, so enemies are tougher
+  coopHp: 1.57,                   // two heroes and more gold, so enemies are tougher
   clearBase: 90, clearStep: 9,
 };
 
@@ -37,16 +38,17 @@ export const ENEMIES = {
   spawn:   { name: 'Broodling',     hp: 12,  speed: 3.6, pa: 0,   ma: 0,   gold: 2,  leak: 1,  size: 0.6,  text: 'Small and quick.' },
   shaman:  { name: 'Grave Shaman',  hp: 62,  speed: 2.2, pa: 0,   ma: 70,  gold: 18, leak: 3,  size: 1.15, heal: 0.05, text: 'Heals everyone around it. Kill it first.' },
   ogre:    { name: 'Barrow Ogre',   hp: 260, speed: 1.55, pa: 260, ma: 0,   gold: 38, leak: 10, size: 1.8,  text: 'Huge, slow and armoured.' },
+  gilded:  { name: 'Gilded Imp',    hp: 120, speed: 4.6, pa: 0,   ma: 0,   gold: 100, leak: 0, size: 1.05, model: 'imp', text: 'Runs off with a purse of gold. Harmless, but worth catching.' },
   bell:    { name: 'The Bellwarden', hp: 800, speed: 1.35, pa: 900, ma: 0, gold: 180, leak: 80, size: 2.3, boss: true, text: 'Heavy physical armour. Its bell silences nearby towers.' },
-  king:    { name: 'The Hollow King', hp: 1200, speed: 1.15, pa: 1500, ma: 0, gold: 0, leak: 250, size: 2.8, boss: true, text: 'Swaps physical armour for magic armour as he weakens. Unhurt, he can end any battle.' },
+  king:    { name: 'The Hollow King', hp: 1700, speed: 1.15, pa: 2100, ma: 0, gold: 0, leak: 250, size: 2.8, boss: true, text: 'Swaps physical armour for magic armour as he weakens. Unhurt, he can end any battle.' },
 };
 export const ENEMY_KEYS = Object.keys(ENEMIES);
 
 // Waves: [enemy, count, seconds between, delay before the group starts]
 // Health grows quickly until wave 10, then slowly while the waves themselves get bigger.
 // Tied to this road: a longer road gives towers more time, so enemies need more health.
-export const MAP_HP = 1.15;
-export const hpScale = (w) => 1.15 ** Math.min(w - 1, 9) * 1.02 ** Math.max(0, w - 10);
+export const MAP_HP = 1.2;
+export const hpScale = (w) => 1.15 ** Math.min(w - 1, 9) * 1.055 ** Math.max(0, w - 10);
 export const WAVES = [
   [['husk', 10, 1.1, 0]],
   [['husk', 14, 0.85, 0]],
@@ -215,3 +217,65 @@ export const COMBOS = [
   ['Water', 'Frost', 'Ice', 'Enemies crawl. Stonewardens can Shatter them.'],
   ['Water', 'Fire', 'Steam', 'They cancel out. Keep them apart!'],
 ];
+
+// ---------------------------------------------------------------- hero perks
+// After these waves each player picks one of three random perks. hero: null means anyone can get it.
+export const PERK_WAVES = [2, 6, 10, 14, 18];
+const perk = (hero, name, text) => ({ hero, name, text });
+export const PERKS = {
+  might: perk(null, 'Might', 'Your hero deals 20% more damage.'),
+  mind: perk(null, 'Quick Mind', 'Your skills recharge 15% faster.'),
+  feet: perk(null, 'Fleet Foot', 'You move and strike 30% faster.'),
+  banner: perk(null, 'War Banner', 'Towers close to you attack 15% faster.'),
+  tithe: perk(null, 'Tithe', 'You gain 40 gold after every wave.'),
+  vow: perk(null, 'Sworn Vow', 'Your combos fill the oath 60% faster.'),
+  scorch: perk('witch', 'Scorched Earth', 'Fireball leaves burning ground.'),
+  flask: perk('witch', 'Deep Flasks', 'Oil Flask is larger and recharges 35% faster.'),
+  twin: perk('witch', 'Twin Fire', 'Fireball explodes a second time.'),
+  starfall: perk('witch', 'Starfall', 'Meteor recharges 35% faster.'),
+  volatile: perk('witch', 'Volatile', 'Infernos and detonations you cause are 40% stronger.'),
+  fork: perk('storm', 'Forked Sky', 'Chain Bolt jumps to four more enemies.'),
+  flood: perk('storm', 'Flood', 'Downpour is larger and slows enemies.'),
+  static: perk('storm', 'Static Field', 'Ground you electrify stays charged two seconds longer.'),
+  longstorm: perk('storm', 'Long Storm', 'Thunderhead lasts three seconds longer and follows enemies.'),
+  arc: perk('storm', 'Arcing Hands', 'Your basic attack jumps to two more enemies.'),
+  pierce: perk('frost', 'Piercing Cold', 'Ice Lance hits a wider area, 25% harder.'),
+  perma: perk('frost', 'Permafrost', 'Glacier lasts four seconds longer and is larger.'),
+  brittle: perk('frost', 'Brittle', 'Slowed and frozen enemies take 12% more damage from everything.'),
+  winter: perk('frost', 'Endless Winter', 'Deep Winter recharges 35% faster.'),
+  bite: perk('frost', 'Frostbite', 'Your basic attack slows.'),
+  crush: perk('knight', 'Crushing Blow', 'Shield Slam tears off armour.'),
+  hymn: perk('knight', 'Battle Hymn', 'Rally reaches farther and lasts four seconds longer.'),
+  quake: perk('knight', 'Aftershock', 'Earthbreaker strikes a second time.'),
+  sweep: perk('knight', 'Wide Sweep', 'Your basic attack hits everything around the target.'),
+  execute: perk('knight', 'Executioner', 'You deal 60% more damage to enemies below half health.'),
+};
+
+// ---------------------------------------------------------------- wave twists
+// Before these waves the players choose between an easier and a harder twist. gold is the total reward.
+export const TWIST_WAVES = [5, 9, 13, 17];
+export const TWISTS = {
+  swarm: { name: 'Swarm', text: 'Half again as many enemies, each a quarter weaker.', gold: 50 },
+  swift: { name: 'Restless Dead', text: 'Enemies are 15% faster.', gold: 50 },
+  gilded: { name: 'Gilded Imp', text: 'A thief runs through with 100 gold. Catch it.', gold: 0 },
+  plate: { name: 'Ironbound', text: 'Every enemy wears extra physical armour.', gold: 150, hard: true },
+  ward: { name: 'Spellward', text: 'Every enemy wears extra magic armour.', gold: 150, hard: true },
+  fog: { name: 'Grave Fog', text: 'Towers see 20% less far.', gold: 160, hard: true },
+  blood: { name: 'Blood Moon', text: 'Enemies have 30% more health.', gold: 160, hard: true },
+  champion: { name: 'Champion', text: 'A giant ogre champion leads the wave.', gold: 150, hard: true },
+};
+
+// ---------------------------------------------------------------- joint spells
+// Cleared waves and combos fill the oath. Combos count once per `gap` seconds, so no tower fills it alone.
+// An Oathbond is worth more and has its own, shorter gap. When it is full, both players call it within two seconds.
+export const OATH = { wave: 12, combo: 1.5, gap: 1, bond: 5, bondGap: 0.5, window: 2 };
+export const PACTS = {
+  'storm+witch': { name: 'Firestorm', r: 5, text: 'Burning lightning rains for six seconds.' },
+  'frost+witch': { name: 'Shatterheat', r: 5.5, text: 'Fire and ice at once: armour breaks, and everything is stunned.' },
+  'knight+witch': { name: "Dragon's Oath", r: 4, text: 'A wave of fire runs along the road.' },
+  'frost+storm': { name: 'Blizzard', r: 6.5, text: 'Freezes the target area and slows every enemy on the map.' },
+  'knight+storm': { name: 'Hammer of Thunder', r: 5.5, text: 'One enormous blow that stuns and charges the ground.' },
+  'frost+knight': { name: 'Wall of the Oath', r: 3, text: 'An ice wall holds the road for six seconds, and all towers rally.' },
+  solo: { name: 'Last Stand', r: 4.5, text: 'A heavy blow, and all towers rally.' },
+};
+export const pactOf = (heroes) => PACTS[[...heroes].sort().join('+')] ? [...heroes].sort().join('+') : 'solo';

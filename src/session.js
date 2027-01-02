@@ -1,7 +1,7 @@
 // A session runs (or follows) one battle. The host owns the simulation; the guest only sends wishes
 // and draws what the host reports. Both screens are fed by the same snapshots.
 import { Sim } from './sim/sim.js';
-import { TICK } from './sim/data.js';
+import { TICK, OATH } from './sim/data.js';
 
 // A worker keeps time even when the host's tab is in the background, so the ally never freezes.
 function ticker(fn) {
@@ -41,7 +41,9 @@ export class HostSession {
     if (!c || typeof c !== 'object') return false;
     if (c.c === 'speed') { this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 3 : 1; return true; }
     if (c.c === 'pause') { this.paused = this.paused ? null : this.sim.s.players[pi].name; return true; }
-    if (c.c === 'retry') { this.sim.retryWave(); return true; }
+    if (c.c === 'retry') return this.sim.retryWave();
+    // Two seconds on the clock, whatever the game speed.
+    if (c.c === 'oath') c = { c: 'oath', x: c.x, z: c.z, win: OATH.window * this.speed };
     try { return this.sim.cmd(pi, c); } catch (e) { this.recover(e); return false; }
   }
   send(c) { return this.run(0, c); }

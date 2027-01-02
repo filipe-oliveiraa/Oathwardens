@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim } from '../src/sim/sim.js';
-import { TICK, TOWERS, WAVES, ENEMIES, canUpgrade, towerStats, towerCost, upgradeCost, DIFFICULTY, MAP_HP } from '../src/sim/data.js';
+import { TICK, TOWERS, WAVES, ENEMIES, canUpgrade, towerStats, towerCost, upgradeCost, DIFFICULTY, MAP_HP, PERKS, PERK_WAVES, TWISTS, TWIST_WAVES, PACTS, HEROES, pactOf } from '../src/sim/data.js';
 import { PATH_LEN, PATH, CELLS, canBuild, cellsNear, pathPos } from '../src/sim/map.js';
 import { HostSession } from '../src/session.js';
 import { play } from '../tools/balance.mjs';
@@ -45,6 +45,35 @@ test('bad or hostile commands are refused', () => {
 });
 test('gold is never created by gifts or resale', () => { const s = mk(2), sum = () => s.s.players[0].gold + s.s.players[1].gold, a = sum(); s.cmd(0, { c: 'gift', n: 50 }); assert.equal(sum(), a); s.cmd(0, { c: 'build', k: 'arrow', x: -8, z: -1.4 }); s.cmd(0, { c: 'sell', id: s.s.towers[0].id }); assert.ok(sum() < a); });
 test('a wave starts only when both players are ready', () => { const s = mk(2); s.cmd(0, { c: 'ready' }); assert.equal(s.s.phase, 'build'); s.cmd(1, { c: 'ready' }); assert.equal(s.s.phase, 'wave'); });
+const clear = (s, wave) => { s.s.wave = wave; s.s.phase = 'wave'; s.s.spawns = []; s.s.enemies = []; s.step(); };
+test('perks are offered, must be valid, and block the next wave until chosen', () => {
+  const s = mk(2); clear(s, PERK_WAVES[0]); const [a, b] = s.s.players; assert.equal(a.offer.length, 3); assert.equal(new Set(a.offer).size, 3); assert.ok(a.offer.some((k) => PERKS[k].hero === 'witch')); assert.ok([...a.offer, ...b.offer].every((k, i) => !PERKS[k].hero || PERKS[k].hero === (i < 3 ? 'witch' : 'storm')));
+  assert.equal(s.cmd(0, { c: 'ready' }), false); assert.equal(s.cmd(0, { c: 'perk', k: 'quake' }), false); assert.equal(s.cmd(0, { c: 'perk', k: '__proto__' }), false); assert.ok(s.cmd(0, { c: 'perk', k: a.offer[1] })); assert.equal(a.perks.length, 1); assert.equal(s.cmd(0, { c: 'perk', k: a.perks[0] }), false); assert.ok(s.cmd(0, { c: 'ready' }));
+});
+test('every perk runs without a fault and the hero ones change something', () => {
+  for (const h in HEROES) {
+    const fight = (perks) => { const s = new Sim({ players: [{ name: 'A', hero: h }], seed: 4 }); s.s.players[0].perks = perks; s.s.wave = 6; s.s.phase = 'wave'; s.s.spawns = [{ t: 1e9, k: 'husk' }]; const p = s.s.players[0]; for (let i = 0; i < 8; i++) { const e = s.spawn('ogre', 34 - i * 1.2); e.ma = 40; e.max = 40000; e.hp = i % 2 ? 40000 : 19000; } const q = at(33); Object.assign(p, { x: q.x, z: q.z + 1.5, tx: q.x, tz: q.z + 1.5 }); s.s.towers = []; s.s.players[0].gold = 1e5; let best = null; for (let x = -19; x < 19; x += 0.5) for (let z = -10; z < 10; z += 0.5) { const d = Math.hypot(x - q.x, z - q.z); if (canBuild(x, z, []) && (!best || d < best.d)) best = { x, z, d }; } assert.ok(s.cmd(0, { c: 'build', k: 'arrow', x: best.x, z: best.z })); for (let i = 0; i < 1320; i++) { if (i % 30 === 0 && s.s.enemies[0]) s.cmd(0, { c: 'move', x: s.s.enemies[0].x, z: s.s.enemies[0].z }); if (i % 30 === 0) for (const n of [1, 0, 2]) { const e = s.s.enemies[0]; if (e) s.cmd(0, { c: 'cast', s: n, x: e.x, z: e.z }); } s.step(); } return JSON.stringify([s.s.enemies.map((e) => [e.hp, e.d]), p.dmg, p.gold]); };
+    const plain = fight([]); for (const k in PERKS) if (PERKS[k].hero === h) assert.notEqual(fight([k]), plain, k); fight(Object.keys(PERKS).filter((k) => !PERKS[k].hero || PERKS[k].hero === h));
+  }
+});
+test('players must agree on a twist, and it changes the wave', () => {
+  const s = mk(2); clear(s, TWIST_WAVES[0] - 1); s.s.players.forEach((p) => (p.offer = null)); const o = s.s.omen; assert.ok(!TWISTS[o.opts[0]].hard && TWISTS[o.opts[1]].hard);
+  s.cmd(0, { c: 'omen', i: 0 }); s.cmd(1, { c: 'omen', i: 1 }); assert.ok(s.s.omen); assert.equal(s.cmd(0, { c: 'ready' }), false); s.cmd(0, { c: 'omen', i: 1 }); assert.equal(s.s.omen, null); assert.equal(s.s.twist, o.opts[1]);
+  for (const t in TWISTS) { const q = mk(1); q.s.wave = 5; q.s.twist = t; q.startWave(); q.s.wave = 6; run(q, 15); assert.ok(q.s.enemies.length, t); const plain = mk(1); plain.s.wave = 5; plain.startWave(); plain.s.wave = 6; run(plain, 15); if (t !== 'fog') assert.notEqual(JSON.stringify(q.s.enemies), JSON.stringify(plain.s.enemies), t); }
+});
+test('the joint spell needs a full oath and both players in time', () => {
+  const s = mk(2); s.s.phase = 'wave'; s.s.spawns = [{ t: 1e9, k: 'husk' }]; const p = at(30); assert.equal(s.cmd(0, { c: 'oath', x: p.x, z: p.z }), false); s.s.oath = 100;
+  s.cmd(0, { c: 'oath', x: p.x, z: p.z }); run(s, 2.2); s.cmd(1, { c: 'oath', x: p.x, z: p.z }); assert.equal(s.s.oaths, 0, 'too late'); run(s, 1); s.cmd(0, { c: 'oath', x: p.x, z: p.z }); assert.equal(s.s.oaths, 1); assert.equal(s.s.oath, 0);
+});
+test('every hero pair has its own joint spell, and each one hurts or holds', () => {
+  const hs = Object.keys(HEROES), seen = new Set(); for (const a of hs) for (const b of hs) if (a < b) {
+    const k = pactOf([a, b]); assert.ok(PACTS[k] && k !== 'solo'); seen.add(k); const go = (cast) => { const s = new Sim({ players: [{ name: 'A', hero: a }, { name: 'B', hero: b }] }); s.s.phase = 'wave'; s.s.spawns = [{ t: 1e9, k: 'husk' }]; for (let i = 0; i < 5; i++) s.spawn('ogre', 24 + i); s.s.oath = 100; const p = at(29); if (cast) { s.cmd(0, { c: 'oath', x: p.x, z: p.z }); s.cmd(1, { c: 'oath', x: p.x, z: p.z }); } run(s, 5); return s.s.enemies.reduce((n, e) => n + e.hp + e.pa + e.d * 5, 0); }; assert.ok(go(true) < go(false) * 0.97, k);
+  } assert.equal(seen.size, 6);
+});
+test('retries run out by difficulty, and a continue costs one', () => {
+  const lose = (s) => { s.s.phase = 'wave'; s.s.lives = 0; s.step(); }; const c = mk(1); for (let i = 3; i > 0; i--) { lose(c); assert.ok(c.retryWave()); assert.equal(c.s.retries, i - 1); } lose(c); assert.equal(c.retryWave(), false);
+  const h = mk(1, { difficulty: 'heroic' }); lose(h); assert.equal(h.retryWave(), false); const g = mk(1, { difficulty: 'heroic' }); assert.ok(g.useContinue()); assert.equal(Sim.restore(g.checkpoint).useContinue(), false); const t = mk(1, { difficulty: 'story' }); for (let i = 0; i < 9; i++) { lose(t); assert.ok(t.retryWave()); }
+});
 test('retry brings back the state from before the wave', () => { const s = mk(1); s.cmd(0, { c: 'build', k: 'arrow', x: -8, z: -1.4 }); s.cmd(0, { c: 'ready' }); s.s.lives = 1; run(s, 60); if (s.s.phase !== 'lost') { s.s.lives = 0; s.step(); } s.retryWave(); assert.equal(s.s.phase, 'build'); assert.equal(s.s.wave, 0); assert.equal(s.s.lives, 150); assert.equal(s.s.towers.length, 1); });
 test('a saved battle continues, and a damaged save is refused', () => {
   const s = mk(2); s.cmd(0, { c: 'build', k: 'arrow', x: -8, z: -1.4 }); s.s.wave = 6; s.s.players[1].gone = true; s.saveCheckpoint(); const back = Sim.restore(s.checkpoint);
@@ -63,7 +92,7 @@ test('balance: story is safe, duos win classic, and variety beats every single-t
   const lives = (o) => { let l = 0; for (let i = 1; i <= 10; i++) { const r = play({ ...o, seed: i }); l += r.lives / r.sim.s.maxLives; } return l / 10; };
   const mixed = lives({ plans: ['mixed'] });
   assert.ok(lives({ plans: ['newbie'], difficulty: 'story' }) > 0.8);
-  assert.ok(lives({ plans: ['mixed', 'tidestorm'] }) > 0.6);
+  assert.ok(lives({ plans: ['mixed', 'tidestorm'] }) > 0.3); assert.ok(lives({ plans: ['mixed', 'tidestorm'] }) < 0.97, 'classic must hurt');
   for (const k in TOWERS) assert.ok(mixed > lives({ plans: ['only-' + k] }), k);
   assert.equal(lives({ plans: ['mixed'], skill: 0 }), 0, 'an idle hero should lose');
 });

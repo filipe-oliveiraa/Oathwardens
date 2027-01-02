@@ -1,4 +1,4 @@
-import { TOWERS, TOWER_KEYS, HEROES, ENEMIES, WAVES, COMBOS, MODES, SELL, ULT_LEVEL, CAST_RANGE, towerCost, upgradeCost, towerStats, canUpgrade } from '../sim/data.js';
+import { TOWERS, TOWER_KEYS, HEROES, ENEMIES, WAVES, COMBOS, MODES, SELL, ULT_LEVEL, CAST_RANGE, towerCost, upgradeCost, towerStats, canUpgrade, PERKS, TWISTS, PACTS, pactOf, DIFFICULTY } from '../sim/data.js';
 import { canBuild } from '../sim/map.js';
 import { PLAYER_COLORS } from '../render/world.js';
 import { ICON } from './icons.js';
@@ -15,7 +15,7 @@ export class UI {
     Object.assign(this, { world, audio, set: settings, pics, mode: null, sel: 0, mouse: { x: 0, z: 0, cx: 0, cy: 0, in: false }, floats: [], tip: 0 });
     this.build(); this.input();
   }
-  start(session) { this.s = session; this.me = session.me; this.snap = null; this.sel = 0; this.mode = null; this.tip = 0; this.tipAt = 0; this.wasWave = -1; this.chat = []; $('bubbles').replaceChildren(); document.body.classList.add('playing'); $('panel').hidden = true; this.skills = null; }
+  start(session) { this.s = session; this.me = session.me; this.snap = null; this.sel = 0; this.mode = null; this.tip = 0; this.tipAt = 0; this.wasWave = -1; this.chat = []; $('bubbles').replaceChildren(); document.body.classList.add('playing'); $('panel').hidden = true; this.skills = null; this.choiceKey = null; $('choice').hidden = true; }
   stop() { this.s = null; this.world.showGhost(null); this.world.showAim(false); this.world.showRange(null); document.body.classList.remove('playing'); for (const k of ['panel', 'end', 'pause', 'tip', 'tooltip', 'codex']) $(k).hidden = true; }
 
   build() {
@@ -28,6 +28,9 @@ export class UI {
     }));
     $('emotes').replaceChildren(...EMOTES.map((e, i) => h('button', { onclick: () => this.send({ c: 'emote', i }), 'aria-label': 'Say ' + e }, e)));
     $('ready').onclick = () => this.send({ c: 'ready' }); $('speed').onclick = () => this.send({ c: 'speed' }); $('auto').onclick = () => this.send({ c: 'auto' });
+    $('oath').onclick = () => this.oath();
+    this.hover($('oath'), () => { const p = PACTS[this.pactKey()]; return [p.name, 'Joint spell', p.text, this.snap.p.length > 1 ? 'Combos fill the ring. When it is full, both of you press R within two seconds.' : 'Combos fill the ring. When it is full, point at the road and press R.']; });
+    this.hover($('portrait'), () => { const me = this.snap.p[this.me]; return [HEROES[me.h].name, `Level ${this.snap.lv}`, ...(me.k.length ? me.k.map((k) => `${PERKS[k].name}: ${PERKS[k].text}`) : ['No perks yet. You choose one after some waves.'])]; });
     $('gift').onclick = () => this.gift(); $('menuBtn').onclick = () => this.send({ c: 'pause' }); $('codexBtn').onclick = () => this.codex(); $('tip').querySelector('button').onclick = () => { this.tip = 9; $('tip').hidden = true; };
     this.hover($('gift'), () => ['Send 50 gold', '', 'Gives 50 of your gold to your ally. Shortcut: G']); this.hover($('auto'), () => ['Auto start', '', 'Starts each wave as soon as the last one ends.']);
   }
@@ -48,6 +51,17 @@ export class UI {
   }
   fire(n) { this.send({ c: 'cast', s: n, x: this.mouse.x, z: this.mouse.z }); this.mode = null; }
   cancel() { this.mode = null; }
+  pactKey() { return this.snap.p.length > 1 ? pactOf(this.snap.p.map((p) => p.h)) : 'solo'; }
+  oath() { const s = this.snap; if (!s) return; if (s.oa < 100) { this.audio.play('no'); return this.toast('The oath is not full yet. Combos fill it.'); } if (s.ph !== 'wave') return this.toast('Save it for a wave.'); this.send({ c: 'oath', x: this.mouse.x, z: this.mouse.z }); }
+  // Perks and twists. They wait for an answer, and the map stays usable behind them.
+  choice(s) {
+    const me = s.p[this.me], ally = s.p[1 - this.me], box = $('choice'), perk = me.of, om = s.om, key = perk ? 'p' + perk : om ? 'o' + om.opts + om.votes : ally && ally.of ? 'w' : ''; if (key === this.choiceKey) return; this.choiceKey = key; box.hidden = !key || s.ph === 'won' || s.ph === 'lost'; if (!key) return;
+    const head = (a, b) => { box.children[0].textContent = a; box.children[1].textContent = b; }, body = box.children[2];
+    if (perk) { head('Choose a perk', 'It lasts for the whole battle.'); body.replaceChildren(...perk.map((k) => h('button', { class: 'pick', id: 'perk-' + k, onclick: () => this.send({ c: 'perk', k }) }, h('b', {}, PERKS[k].name), h('p', {}, PERKS[k].text), h('small', {}, PERKS[k].hero ? HEROES[PERKS[k].hero].name : 'Any hero')))); }
+    else if (om) { const split = ally && om.votes[0] >= 0 && om.votes[1] >= 0; head('The next wave brings', split ? 'You do not agree yet. Talk it over.' : ally ? 'Choose together. The harder one pays more.' : 'The harder one pays more.');
+      body.replaceChildren(...om.opts.map((k, i) => { const T = TWISTS[k], pay = Math.floor((T.gold * (ally ? 1.25 : 1)) / s.p.length); return h('button', { class: 'pick' + (T.hard ? ' hard' : '') + (om.votes[this.me] === i ? ' mine' : ''), id: 'omen' + i, onclick: () => this.send({ c: 'omen', i }) }, h('b', {}, T.name), h('p', {}, T.text), h('small', {}, pay ? `${pay} gold${ally ? ' each' : ''}` : 'Catch it for the reward'), h('span', { class: 'votes' }, ...s.p.map((p, q) => { if (om.votes[q] !== i || !ally) return null; const v = h('i', {}, p.n); v.style.setProperty('--pc', PLAYER_COLORS[q]); return v; }).filter(Boolean))); })); }
+    else { head(`${ally.n} is choosing a perk`, ''); body.replaceChildren(); }
+  }
   select(id) { this.sel = id; this.panelKey = ''; if (!id) $('panel').hidden = true; }
   toast(t) { const e = h('div', { class: 'toast' }, t); $('toasts').replaceChildren(e); clearTimeout(this.tt); this.tt = setTimeout(() => e.remove(), 2200); }
 
@@ -73,8 +87,8 @@ export class UI {
       if (!$('pause').hidden || !$('end').hidden || !$('codex').hidden) { if (k === 'tab') return; if (k === 'c' && !$('codex').hidden) this.codex(); return; }
       if (k >= '1' && k <= '6') return this.pickTower(TOWER_KEYS[k - 1]);
       const i = 'qwe'.indexOf(k); if (i >= 0) return this.aim(i);
-      if (k === ' ') { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); if (this.snap.ph === 'build') this.send({ c: 'ready' }); else this.send({ c: 'speed' }); }
-      else if (k === 'g') this.gift(); else if (k === 'c') this.codex(); else if (k === 'f') this.send({ c: 'ping', x: this.mouse.x, z: this.mouse.z });
+      if (k === ' ') { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); if (this.snap.ph === 'build') { if (this.snap.p[this.me].of || this.snap.om) this.toast('Make your choice first.'); this.send({ c: 'ready' }); } else this.send({ c: 'speed' }); }
+      else if (k === 'r') this.oath(); else if (k === 'g') this.gift(); else if (k === 'c') this.codex(); else if (k === 'f') this.send({ c: 'ping', x: this.mouse.x, z: this.mouse.z });
       else if (k === 'm') { this.set.mute = !this.set.mute; this.onSettings?.(); this.toast(this.set.mute ? 'Music off' : 'Music on'); }
       else if (k === 'h') this.send({ c: 'emote', i: 0 }); else if (k === 'z' || k === 'x') this.upgrade(k === 'z' ? 0 : 1);
     });
@@ -94,10 +108,12 @@ export class UI {
     if (!this.skills) { this.skills = HEROES[me.h].skills.map((k, i) => { const b = h('button', { class: 'skill', onclick: () => this.aim(i) }, h('span', { class: 'ic', icon: me.h + i }), h('kbd', {}, 'QWE'[i]), h('span', { class: 'cool' }), h('span', { class: 'sec' })); b.setAttribute('aria-label', k.name); b.style.setProperty('--hc', HEROES[me.h].color); this.hover(b, () => [k.name, `${k.cd} s cooldown`, k.text, i === 2 && this.snap.lv < ULT_LEVEL ? `Unlocks at hero level ${ULT_LEVEL}.` : 'Press the key, then click. Press twice to cast at the cursor.']); return b; }); $('skills').replaceChildren(...this.skills); $('face').src = this.pics.face[me.h]; }
     T('level', `Level ${s.lv}`);
     this.skills.forEach((b, i) => { const cd = HEROES[me.h].skills[i].cd, lock = i === 2 && s.lv < ULT_LEVEL; b.querySelector('.cool').style.transform = `scaleY(${lock ? 1 : me.c[i] / cd})`; const q = b.querySelector('.sec'), v = lock ? 'Lv ' + ULT_LEVEL : me.c[i] > 0 ? String(Math.ceil(me.c[i])) : ''; if (q.textContent !== v) q.textContent = v; b.classList.toggle('on', !!(this.mode && this.mode.type === 'aim' && this.mode.n === i)); b.classList.toggle('up', !lock && me.c[i] <= 0); });
-    const rd = $('ready'); rd.disabled = s.ph !== 'build'; rd.classList.toggle('wait', !!me.r);
-    T('readyText', s.ph !== 'build' ? 'Wave in progress' : me.r ? `Waiting for ${ally ? ally.n : ''}` : ally && ally.r ? `${ally.n} is ready!` : s.w ? 'Next wave' : 'Start wave 1');
+    const rd = $('ready'); rd.disabled = s.ph !== 'build' || !!me.of || !!s.om; rd.classList.toggle('wait', !!me.r);
+    T('readyText', s.ph !== 'build' ? 'Wave in progress' : me.of || s.om ? 'Choose first' : me.r ? `Waiting for ${ally ? ally.n : ''}` : ally && ally.r ? `${ally.n} is ready!` : s.w ? 'Next wave' : 'Start wave 1');
     T('speed', `${meta.sp || 1}x`); $('auto').setAttribute('aria-pressed', s.au ? 'true' : 'false');
-    this.panel(s); this.coach(s);
+    this.panel(s); this.coach(s); this.choice(s);
+    const ob = $('oath'), call = s.p.some((p, i) => p.v && i !== this.me), mine = !!me.v; ob.style.setProperty('--f', s.oa); ob.classList.toggle('full', s.oa >= 100 && !call); ob.classList.toggle('call', call && !mine); T('oathText', call && !mine ? 'NOW' : mine ? '...' : s.oa >= 100 ? 'Oath' : s.oa + '%');
+    $('twist').hidden = !s.tw; if (s.tw) T('twist', TWISTS[s.tw].name);
     const pz = meta.pz && s.ph !== 'won' && s.ph !== 'lost'; if ($('pause').hidden === !!pz) { $('pause').hidden = !pz; if (pz) { $('pauseWho').textContent = ally ? `Paused by ${meta.pz}` : 'Paused'; $('resume').focus(); } }
     const over = s.ph === 'won' || s.ph === 'lost'; if (over && $('end').hidden && !this.ending) { this.ending = setTimeout(() => this.end(), s.ph === 'won' ? 2600 : 1200); } if (!over) { clearTimeout(this.ending); this.ending = null; $('end').hidden = true; }
   }
@@ -133,6 +149,7 @@ export class UI {
       [() => s.ph === 'wave' && s.w === 1 && !me.c.some((c) => c > 0) && !this.castOnce, 'Right-click moves your hero. Press Q or W, then click the road to cast.'],
       [() => s.w < 3 && !this.comboSeen && me.h !== 'knight', { witch: 'Throw oil (W), then hit it with a Fireball (Q).', storm: 'Soak the road (W), then strike it with lightning (Q).', frost: 'Water on the road? An Ice Lance (Q) turns it to ice.' }[me.h] || ''],
     ];
+    steps.push([() => s.oa >= 100 && s.ph === 'wave' && !s.p[0].s[5], s.p.length > 1 ? 'The oath is full. Agree on a spot, then both press R.' : 'The oath is full. Point at the thickest crowd and press R.']);
     if (me.c.some((c) => c > 0)) this.castOnce = true;
     const st = this.tip === 9 || this.set.tips === false ? null : steps.find(([f]) => f()); const el = $('tip'), tx = st ? st[1] : ''; el.hidden = !tx || !!(this.meta && this.meta.pz); if (tx && el.firstElementChild.textContent !== tx) el.firstElementChild.textContent = tx;
   }
@@ -142,6 +159,13 @@ export class UI {
     if (k === 'clear') { this.audio.play('clear'); this.audio.battle = false; this.toast(`Wave cleared. +${a[1]} gold`); }
     if (k === 'combo') this.comboSeen = true;
     if (k === 'won' || k === 'lost') { this.audio.battle = false; this.audio.play(k); } if (k === 'retry') { this.banner('Once more', 'The wave begins again when you are ready'); }
+    if (k === 'vow' && a[0] !== this.me) { this.banner('Press R!', `${s.p[a[0]].n} calls the oath`); }
+    if (k === 'vow' && a[0] === this.me) this.toast(`You call the oath. ${s.p[1 - this.me].n} must press R.`);
+    if (k === 'lapse' && a[0] === this.me) this.toast('Too late. The oath is still full, so try again.');
+    if (k === 'full') { this.toast('The oath is full. Press R.'); this.oathSeen = true; }
+    if (k === 'pact') this.banner(PACTS[a[0]].name, s.p.length > 1 ? 'Cast together' : '');
+    if (k === 'twist') this.toast(`The next wave: ${TWISTS[a[0]].name}.`);
+    if (k === 'perk' && a[0] !== this.me) this.toast(`${s.p[a[0]].n} chose ${PERKS[a[1]].name}.`);
     if (k === 'gift') { const me = a[0] === this.me; this.toast(me ? `You sent ${a[1]} gold.` : `${s.p[a[0]].n} sent you ${a[1]} gold!`); this.audio.play('coin'); }
     if (k === 'emote') this.bubble(a[0], EMOTES[a[1]]);
     if (k === 'skill' && a[0] === s.p[this.me].h) this.castOnce = true;
@@ -158,7 +182,7 @@ export class UI {
     const w = this.world, m = this.mouse, md = this.mode, me = this.snap.p[this.me];
     this.snap.p.forEach((p, i) => { const el = (this.names ||= [])[i] || (this.names[i] = $('names').appendChild(h('div', { class: 'name' }))); if (this.snap.p.length < 2) { el.hidden = true; return; } el.hidden = false; if (el.textContent !== p.n) el.textContent = p.n; el.style.color = PLAYER_COLORS[i]; const q = w.heroes[i]; if (q) { const c = w.project(q.x, 2.25, q.z); el.style.transform = `translate(${c[0]}px,${c[1]}px) translate(-50%,-50%)`; } });
     if (md && md.type === 'build' && m.in) { if (me.g < this.cost(md.k)) this.mode = null; w.showGhost(md.k, m.x, m.z, this.okHere(m.x, m.z)); }
-    else { w.showGhost(null); const t = this.tower(); if (t) w.showRange({ x: t[3], z: t[4] }, towerStats(TOWER_KEYS[t[1]], t[5], t[6]).range); }
+    else { w.showGhost(null); const t = this.tower(); if (t) w.showRange({ x: t[3], z: t[4] }, towerStats(TOWER_KEYS[t[1]], t[5], t[6]).range * (this.snap.tw === 'fog' ? 0.8 : 1)); }
     if (md && md.type === 'aim' && m.in) { let { x, z } = m; const d = Math.hypot(x - me.x, z - me.z); if (d > CAST_RANGE) { x = me.x + ((x - me.x) / d) * CAST_RANGE; z = me.z + ((z - me.z) / d) * CAST_RANGE; } w.showAim(true, x, z, HEROES[me.h].skills[md.n].r, HEROES[me.h].color); if (!(md.type === 'build')) w.showRange(me, CAST_RANGE); } else w.showAim(false);
     w.canvas.style.cursor = md ? 'crosshair' : 'default';
   }
@@ -166,11 +190,13 @@ export class UI {
   end() {
     const s = this.snap; if (!s) return; const won = s.ph === 'won';
     $('endTitle').textContent = won ? 'The shrine stands' : 'The shrine has fallen'; $('endText').textContent = won ? `You held all ${WAVES.length} waves with ${s.l} of ${s.ml} shrine health left.` : `You reached wave ${s.w} of ${WAVES.length}.`;
-    const rows = [['Damage dealt', 0], ['Enemies slain', 1], ['Combos', 2], ...(s.p.length > 1 ? [['Oathbond combos', 3], ['Gold gifted', 4]] : [])];
-    const tb = h('table', {}, h('tr', {}, h('td', {}), ...s.p.map((p, i) => { const c = h('th', {}, p.n); c.style.color = PLAYER_COLORS[i]; return c; })), ...rows.map(([n, i]) => h('tr', {}, h('td', {}, n), ...s.p.map((p) => h('td', {}, p.s[i].toLocaleString('en')))))); $('stats').replaceChildren(tb); $('retry').hidden = won; $('end').hidden = false; (won ? $('again') : $('retry')).focus();
+    const rows = [['Damage dealt', 0], ['Enemies slain', 1], ['Combos', 2], ...(s.p.length > 1 ? [['Oathbond combos', 3], ['Gold gifted', 4]] : []), ['Joint spells', 5]];
+    const left = s.rt; if (!won) $('endText').textContent += left < 0 ? '' : left ? ` ${left === 1 ? 'One retry' : left + ' retries'} left.` : ` ${DIFFICULTY[s.df].name} has no retries${DIFFICULTY[s.df].retries ? ' left' : ''}.`;
+    const tb = h('table', {}, h('tr', {}, h('td', {}), ...s.p.map((p, i) => { const c = h('th', {}, p.n); c.style.color = PLAYER_COLORS[i]; return c; })), ...rows.map(([n, i]) => h('tr', {}, h('td', {}, n), ...s.p.map((p) => h('td', {}, p.s[i].toLocaleString('en')))))); $('stats').replaceChildren(tb); $('retry').hidden = won || s.rt === 0; $('end').hidden = false; (won || s.rt === 0 ? $('again') : $('retry')).focus();
   }
 }
 export function fillCodex(pics) {
+  $('pacts').replaceChildren(...Object.entries(PACTS).filter(([k]) => k !== 'solo').map(([k, p]) => h('li', {}, h('b', {}, p.name), h('p', {}, `${k.split('+').map((q) => HEROES[q].name).join(' and ')}. ${p.text}`))));
   const P = (k) => k;
   $('combos').replaceChildren(...COMBOS.map(([a, b, c, t]) => h('li', {}, h('span', { class: 'el ' + P(a.toLowerCase()) }, a), h('em', {}, '+'), h('span', { class: 'el ' + b.toLowerCase() }, b), h('em', {}, '='), h('b', {}, c), h('p', {}, t))));
   $('foes').replaceChildren(...Object.entries(ENEMIES).map(([k, E]) => h('li', {}, h('img', { src: pics.enemy[k], alt: '' }), h('div', {}, h('b', {}, E.name), h('p', {}, E.text)))));

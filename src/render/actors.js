@@ -55,5 +55,5 @@ export class Actors extends THREE.InstancedMesh {
   done(n) { this.count = n; this.instanceMatrix.needsUpdate = true; this.frame.needsUpdate = true; if (this.instanceColor) this.instanceColor.needsUpdate = true; }
 }
 // How tall each figure stands before the size in ENEMIES is applied, and how far one walk cycle carries it.
-export const TALL = { husk: 1.55, imp: 1.45, bone: 1.7, hex: 1.8, shaman: 1.85, ogre: 1.5, bell: 2.15, king: 1.75, garg: 1.35, brood: 1.15, spawn: 1.0 };
-export const STRIDE = { husk: 1.25, imp: 2.5, bone: 1.5, hex: 1.5, shaman: 1.5, ogre: 1.25, bell: 1.4, king: 1.5, brood: 0.95, spawn: 0.95 };
+export const TALL = { husk: 1.55, imp: 1.45, gilded: 1.45, bone: 1.7, hex: 1.8, shaman: 1.85, ogre: 1.5, bell: 2.15, king: 1.75, garg: 1.35, brood: 1.15, spawn: 1.0 };
+export const STRIDE = { husk: 1.25, imp: 2.5, gilded: 2.5, bone: 1.5, hex: 1.5, shaman: 1.5, ogre: 1.25, bell: 1.4, king: 1.5, brood: 0.95, spawn: 0.95 };

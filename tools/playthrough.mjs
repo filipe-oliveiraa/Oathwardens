@@ -17,6 +17,8 @@ while (Date.now() - t0 < (+process.env.LIMIT || 540) * 1000) {
   if (i < plan.length) { const [k, a, b] = plan[i], g = s.p[0].g;
     if (b !== undefined) { if (g >= towerCost(k, s.t.filter((t) => TOWER_KEYS[t[1]] === k).length)) { if (!canBuild(a, b, s.t.map((t) => ({ x: t[3], z: t[4] })))) throw new Error('bad spot ' + plan[i]); await p.keyboard.press(String(TOWER_KEYS.indexOf(k) + 1)); await click(a, b); i++; } }
     else { const t = s.t.find((t) => TOWER_KEYS[t[1]] === k && canUpgrade({ up: [t[5], t[6]] }, a)); if (!t) i++; else if (g >= TOWERS[k].paths[a].tiers[t[5 + a]].cost) { await click(t[3], t[4]); await p.waitForTimeout(120); await p.keyboard.press(a ? 'x' : 'z'); await p.waitForTimeout(120); const u = (await snap()).t.find((o) => o[0] === t[0]); if (u[5 + a] > t[5 + a]) i++; if (s.w === 9 && !shot.has('panel')) { shot.add('panel'); await p.screenshot({ path: 'shots/panel.png' }); } await p.keyboard.press('Escape'); } } }
+  if (s.ph === 'build' && (s.p[0].of || s.om)) { await p.click('#choice button'); await p.waitForTimeout(200); continue; }
+  if (s.ph === 'wave' && s.oa >= 100 && s.e.length > 4) { const e = pathPos(s.e[0][2], {}); await p.mouse.move(...(await to(e.x, e.z))); await p.keyboard.press('r'); }
   if (s.ph === 'build') { await p.keyboard.press('Space'); await p.waitForTimeout(200); continue; }
   while (fast < (+process.env.SPEED || 2)) { await p.click('#speed'); fast++; }
   const lead = s.e.reduce((m, e) => (!m || e[2] > m[2] ? e : m), null);

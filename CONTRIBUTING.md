@@ -12,6 +12,23 @@ Edit `WAVES` in `src/sim/data.js`. Each group is `[enemy, count, seconds between
 
 Introduce a new enemy alone before mixing it with others.
 
+## Add a perk
+
+1. Add it to `PERKS` in `src/sim/data.js`. Use `null` as the hero if anyone may get it.
+2. Apply it in `src/sim/sim.js` where the effect happens, with `this.has(playerIndex, 'key')`.
+
+A test checks that every hero perk changes a battle.
+
+## Add a twist
+
+1. Add it to `TWISTS` in `src/sim/data.js`. Mark the harder ones with `hard: true`. Players are always offered one of each.
+2. Apply it in `startWave()` or `spawn()` in `src/sim/sim.js`.
+3. Optional: give it its own light in `MOODS` in `src/render/world.js`. Keep enemies and towers easy to tell apart.
+
+## Change a joint spell
+
+The text and size are in `PACTS` in `src/sim/data.js`, the effect is in `pact()` in `src/sim/sim.js`, and the visuals are in the `pact` event in `src/render/world.js`. A new hero needs a spell with each of the others.
+
 ## Change the map
 
 1. Edit `WAYPOINTS` and `BLOCKERS` in `src/sim/map.js`. Keep neighbouring lanes at least 4.5 units apart, so a tower fits between them.
@@ -43,11 +60,22 @@ In `build()`, `body` sets the proportions, `color` recolours by hue, `props` add
 
 1. Add it to `TOWERS` in `src/sim/data.js`, with two paths of three tiers.
 2. Add its attack to `towers()` in `src/sim/sim.js`. If it has a delayed hit, resolve it in `resolve()`.
-3. Add a model to `TOWER_DEF` in `src/render/models.js`.
+3. Add a model to `TOWER_DEF` in `src/render/models.js`. See [change a tower's look](#change-a-towers-look).
 4. Draw its attack in `event()` in `src/render/world.js`.
 5. Extend the number keys in `src/ui/ui.js`, which stop at 6.
 
 The balance report and tests include it automatically as a single-tower build.
+
+## Change a tower's look
+
+`TOWER_DEF` in `src/render/models.js` lists the parts of each tower for a given tier and path. `base` stands still, `top` turns or floats, and `lit` glows. Names that start with `@` are building pieces from `pieces.bin`.
+
+To add a piece, name it in `PIECES` in `tools/bake_towers.py` and run the script. The commands to fetch the packs are at the top of it.
+
+```bash
+python3 tools/bake_towers.py path/to/packs
+npm run build
+```
 
 ## Add an effect
 

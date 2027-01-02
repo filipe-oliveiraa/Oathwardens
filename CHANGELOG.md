@@ -4,6 +4,31 @@ What changed and why, newest first. Each entry names the reason, so a later chan
 
 ## Unreleased
 
+Protocol 4.
+
+### New choices
+
+- **Perks.** After waves 2, 6, 10, 14 and 18, each of you picks one of three random perks for your hero. Reason: two battles with the same hero played the same.
+- **Joint spell.** Cleared waves and combos fill the oath, the ring next to your skills. When it is full, both press R within two seconds. Every pair of heroes has its own spell. Reason: the game needed a big moment that takes two.
+- **Wave twists.** Before waves 5, 9, 13 and 17 you agree on one of two twists. The harder one pays more. Reason: after one win you knew every wave.
+- **Retries have a limit.** Story has no limit, Classic gives three per battle, Heroic none. Reason: with endless retries you could not lose.
+- **Continue** costs a retry on Classic. Heroic allows it once, for a real crash.
+
+### Towers
+
+- New tower models from the same CC0 family as the characters. They grow with each upgrade, and the two paths look different. The Stonewarden is now a living golem. Reason: the old towers looked like toys next to the characters.
+- The page grew from 3.7 MB to 4.1 MB.
+
+### Balance
+
+- Enemies gain health faster in late waves, and the Hollow King is tougher. Reason: perks and joint spells made every Heroic battle a win.
+- The Frostbinder's Ice Lance hits harder. Reason: she was the weakest hero in the bot battles.
+
+### Fixes
+
+- A start-up fault no longer claims that 3D graphics are off. It shows the real error.
+- The balance report tries every build with all hero pairs. Before, each build had one fixed pair, so a weak pair looked like a weak build.
+
 ## 0.4.0 (2027-01-01)
 
 Protocol 3.

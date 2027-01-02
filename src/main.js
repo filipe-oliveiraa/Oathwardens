@@ -13,7 +13,7 @@ const save = () => { try { localStorage.setItem('oathwardens', JSON.stringify(se
 const quality = new URLSearchParams(location.search).get('q'); if (quality) set.quality = quality;
 
 let world;
-try { world = new World($('view'), set); } catch (e) { $('title').hidden = true; $('nogl').hidden = false; throw e; }
+try { world = new World($('view'), set); } catch (e) { $('title').hidden = true; $('nogl').hidden = false; if (document.createElement('canvas').getContext('webgl2')) { $('nogl').querySelector('h2').textContent = 'The game could not start'; $('nogl').querySelector('p').textContent = `Reload the page. If it happens again, send this to the developer: ${e.message}`; } throw e; }
 const audio = new Audio(set), pics = world.portraits(), ui = new UI(world, audio, set, pics);
 fillCodex(pics);
 
@@ -26,7 +26,7 @@ const applySettings = () => { world.fx.shakeScale = set.calm ? 0 : set.shake; au
 const SAVE = 'oathwardens-battle';
 const saveBattle = (text) => { try { const w = JSON.parse(text).wave; if (w > 0) localStorage.setItem(SAVE, JSON.stringify({ v: PROTOCOL, w, text })); } catch {} };
 const dropSave = () => { try { localStorage.removeItem(SAVE); } catch {} };
-function readSave() { try { const q = JSON.parse(localStorage.getItem(SAVE)); if (!q || q.v !== PROTOCOL || !(q.w < WAVES.length)) return null; const sim = Sim.restore(q.text); return sim && { sim, wave: q.w + 1 }; } catch { return null; } }
+function readSave() { try { const q = JSON.parse(localStorage.getItem(SAVE)); if (!q || q.v !== PROTOCOL || !(q.w < WAVES.length)) return null; const sim = Sim.restore(q.text); return sim && (sim.s.retries !== 0 || sim.s.continues > 0) && { sim, wave: q.w + 1 }; } catch { return null; } }
 function offerSave() { const q = readSave(), b = $('resumeBtn'); b.hidden = !q; $('host').classList.toggle('main', !q); if (q) b.textContent = `Continue at wave ${q.wave}${q.sim.s.coop ? ` with ${q.sim.s.players[1].name}` : ''}`; }
 const trouble = (ok) => ui.toast(ok ? 'Something went wrong. The wave starts again.' : 'The battle cannot continue. Reload the page to go on from the last wave.');
 
@@ -52,7 +52,7 @@ function demoStep(dt) {
 // ------------------------------------------------------------ battle
 function onFrame(s, ev, meta, gap) {
   world.apply(s, gap); ui.apply(s, meta);
-  for (const e of ev) { try { ui.event(e); world.event(e, audio, ui); } catch (x) { console.error(x); } if (e[0] === 'won' && role !== 'guest') dropSave(); }
+  for (const e of ev) { try { ui.event(e); world.event(e, audio, ui); } catch (x) { console.error(x); } if ((e[0] === 'won' || (e[0] === 'lost' && s.rt === 0)) && role !== 'guest') dropSave(); }
 }
 function begin(make) { demo = null; world.reset(); if (session) session.end(); session = make(); ui.start(session); $('status').hidden = true; show('game'); }
 function startHost() {
@@ -78,7 +78,7 @@ function pickHero(k) { set.hero = k; save(); audio.play('click'); if (role === '
 function openLobby(r) { role = r; lobby = { players: [{ name: set.name, hero: set.hero, ready: true }], difficulty: lobby ? lobby.difficulty : 'classic' }; show('lobby'); }
 
 function continueBattle() {
-  const q = readSave(); if (!q) return offerSave(); const s = q.sim.s;
+  const q = readSave(); if (!q || !q.sim.useContinue()) return offerSave(); const s = q.sim.s;
   role = s.coop ? 'host' : 'solo'; lobby = { players: s.players.map((p) => ({ name: p.name, hero: p.hero, ready: true })), difficulty: s.difficulty };
   if (s.coop) host(true);
   begin(() => new HostSession({ sim: q.sim, link, onFrame, onSave: saveBattle, onTrouble: trouble }));
