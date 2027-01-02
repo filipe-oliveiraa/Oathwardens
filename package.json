@@ -1,6 +1,6 @@
 {
   "name": "oathwardens",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "type": "module",
   "description": "Two-player online co-op tower defence with elemental surfaces",
