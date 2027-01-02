@@ -4,6 +4,8 @@ What changed and why, newest first. Each entry names the reason, so a later chan
 
 ## Unreleased
 
+- Grave Fog covers the map again, as in 0.5.0. Towers still show "Range -20%" and the red band, without the mist around them. Reason: Filipe preferred the old look.
+
 ## 0.5.1 (2027-01-02)
 
 Protocol 5.

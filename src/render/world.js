@@ -14,7 +14,7 @@ export const PLAYER_COLORS = ['#ffb347', '#5fe0d0'];
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const now0 = (w) => w.time;
 // The light changes with the twist of the wave.
-const MOODS = { none: { sky: '#cfd8ff', sun: '#ffc890', fog: '#4a6478' }, blood: { sky: '#d6b4c4', sun: '#ff9c7c', fog: '#6a2836' }, fog: { sky: '#b4c8dc', sun: '#e6d2c0', fog: '#5c7484' }, ward: { sky: '#c9b0ff', sun: '#d9a8ff', fog: '#54407a' }, plate: { sky: '#dfe3e8', sun: '#ffe0b0', fog: '#565f6c' } };
+const MOODS = { none: { sky: '#cfd8ff', sun: '#ffc890', fog: '#4a6478' }, blood: { sky: '#d6b4c4', sun: '#ff9c7c', fog: '#6a2836' }, fog: { sky: '#a9bcc4', sun: '#b9c2b8', fog: '#8fa6a8', near: 1 }, ward: { sky: '#c9b0ff', sun: '#d9a8ff', fog: '#54407a' }, plate: { sky: '#dfe3e8', sun: '#ffe0b0', fog: '#565f6c' } };
 const hash = (n) => { const s = Math.sin(n * 91.7) * 4375.85; return s - Math.floor(s); };
 const MAXE = 220, UP = V(0, 1, 0);
 
@@ -336,7 +336,6 @@ export class World {
       if (d.slam) { top.position.y = d.y; top.scale.setScalar(d.size); const u = now - (t.hit ?? -9); top.rotation.y += Math.atan2(Math.sin((t.face || 0) - top.rotation.y), Math.cos((t.face || 0) - top.rotation.y)) * Math.min(1, dt * 8); if (u < 0.62) top.pose(0, 'act', 0.35 + u * 1.5); else top.pose(0, 'move', now + t.id); top.done(1); }
       if (t.k === 'cauldron') top.rotation.y = now * 0.9;
       if (t.fl & 1) { t.g.rotation.z = Math.sin(now * 40) * 0.03; if (Math.random() < dt * 6) fx.p(t.x, 2.4, t.z, 0, 0.6, 0, { life: 0.7, size: 0.35, c: [0.5, 0.5, 0.58], a: 0.7 }); } else t.g.rotation.z = 0;
-      if (this.snap && this.snap.tw === 'fog' && Math.random() < dt * 2.5) { const a = Math.random() * 6.28; fx.p(t.x + Math.cos(a) * 0.9, 0.5 + Math.random() * 0.8, t.z + Math.sin(a) * 0.9, Math.cos(a + 1.57) * 0.5, 0.1, Math.sin(a + 1.57) * 0.5, { life: 1.8, size: 0.9, end: 1.5, c: [0.62, 0.72, 0.82], a: 0.28 }); }
       if (t.fl & 2 && Math.random() < dt * 8) fx.p(t.x + Math.random() - 0.5, 0.4, t.z + Math.random() - 0.5, 0, 2, 0, { life: 0.8, size: 0.24, c: [1.5, 1.1, 0.3], add: 1 });
       if (t.tier === 3 && Math.random() < dt * 3) fx.p(t.x + Math.random() - 0.5, 0.5, t.z + Math.random() - 0.5, 0, 1.1, 0, { life: 1.2, size: 0.17, c: [1.6, 1.25, 0.6], add: 1 });
     }
@@ -357,8 +356,8 @@ export class World {
     const S = this.surface; S.update(this.snap ? this.snap.c : '', dt, now);
     for (let i = 0; i < CELL_POS.length; i++) { const k = S.kindAt(i); if ((k === 2 || k === 3) && Math.random() < dt * (k === 3 ? 9 : 4)) fx.p(CELL_POS[i][0] + (Math.random() - 0.5) * 1.7, 0.2, CELL_POS[i][1] + (Math.random() - 0.5) * 1.7, 0, 1.8 + Math.random(), 0, { life: 0.55, size: k === 3 ? 0.75 : 0.5, c: [1.6, 0.6, 0.12], add: 1, a: 0.75 }); }
     if (Math.random() < dt * 9) fx.p((Math.random() - 0.5) * 48, 0.5 + Math.random() * 2, (Math.random() - 0.5) * 23, (Math.random() - 0.5) * 0.5, 0.25, (Math.random() - 0.5) * 0.5, { life: 4, size: 0.15, end: 0.02, c: Math.random() > 0.5 ? [0.5, 1.7, 1.5] : [1.6, 1.25, 0.6], add: 1, a: 0.9 });
-    const tw = this.snap ? this.snap.tw : null, M = (this.mood ||= { sky: new THREE.Color('#cfd8ff'), sun: new THREE.Color('#ffc890'), fog: new THREE.Color('#4a6478') }), G = MOODS[tw] || MOODS.none, ease = Math.min(1, dt * 1.2);
-    this.sky.color.lerp(col.set(G.sky), ease); this.sun.color.lerp(col.set(G.sun), ease); this.scene.fog.color.lerp(col.set(G.fog), ease);
+    const tw = this.snap ? this.snap.tw : null, M = (this.mood ||= { sky: new THREE.Color('#cfd8ff'), sun: new THREE.Color('#ffc890'), fog: new THREE.Color('#4a6478'), k: 0 }), G = MOODS[tw] || MOODS.none, ease = Math.min(1, dt * 1.2);
+    this.sky.color.lerp(col.set(G.sky), ease); this.sun.color.lerp(col.set(G.sun), ease); this.scene.fog.color.lerp(col.set(G.fog), ease); M.k += ((G.near || 0) - M.k) * ease; this.scene.fog.near = this.fogAt + 14 - M.k * 44; this.scene.fog.far = this.fogAt + 62 - M.k * 18;
     const wl = (this.snap && this.snap.wl) || []; if (wl.length && !this.wall.visible) { const [x, z, d] = wl[0], q = pathPos(d, {}); this.wall.position.set(x, 0, z); this.wall.rotation.y = Math.atan2(-q.dz, q.dx); this.wallT = now; } this.wall.visible = wl.length > 0; if (this.wall.visible) { this.wall.scale.y = Math.min(1, (now - this.wallT) * 5); if (Math.random() < dt * 14) fx.p(this.wall.position.x + Math.random() - 0.5, Math.random() * 2.5, this.wall.position.z + (Math.random() - 0.5) * 2.4, 0, 0.5, 0, { life: 0.9, size: 0.25, c: [0.9, 1.3, 1.5], add: 1 }); }
     this.clock.value = now; this.ground.emissiveIntensity = 0.95 + Math.sin(now * 1.3) * 0.3; this.islands.forEach((m, i) => { m.position.y = 5 + (i % 3) + Math.sin(now * 0.5 + i) * 0.35; m.rotation.y = now * 0.05 + i; });
     this.heart.rotation.y = now; this.heart.position.y = 1.9 + Math.sin(now * 1.6) * 0.12; this.hurt = Math.max(0, (this.hurt || 0) - dt * 1.6);
