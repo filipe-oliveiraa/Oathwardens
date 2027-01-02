@@ -4,6 +4,29 @@ What changed and why, newest first. Each entry names the reason, so a later chan
 
 ## Unreleased
 
+Protocol 5.
+
+### First battle
+
+- A short introduction with three pictures before your first battle. **How to play** on the title screen opens it again. Reason: a first-time player did not know the genre.
+- Hints now come one at a time, point at the button they mean, and mark good building spots on the map.
+- During the first two waves, and after every move order, a circle shows how far your hero attacks. Reason: it was not clear that heroes attack by themselves.
+
+### Heroes
+
+- Heroes now visibly turn and strike while walking. They already did the damage, but only the walking animation played.
+- The first two skills are ready at the start of every wave. The ultimate keeps its cooldown. Reason: waiting between waves was the best way to play.
+- The Oathblade hits a little harder.
+
+### Bosses
+
+- A boss that reaches the shrine ends the battle, however weak it is. A warning appears on the last stretch, and the defeat screen names the boss. Reason: a nearly dead boss could walk in and you still won.
+- The Hollow King has less health, because now he must be defeated.
+
+### Grave Fog
+
+- The fog no longer covers the map. Towers show "Range -20%" and a little mist, and a red band marks the range they lost. Reason: the fog hid the battle instead of explaining the penalty.
+
 ## 0.5.0 (2027-01-02)
 
 Protocol 4.

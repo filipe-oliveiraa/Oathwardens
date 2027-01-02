@@ -2,8 +2,7 @@
 // All state is in `this.s` and is plain JSON, so a wave can be saved and restored.
 import {
   TICK, SELL, MAX_LEVEL, MODES, DIFFICULTY, ECONOMY, ENEMIES, ENEMY_KEYS, hpScale, MAP_HP, WAVES, TOWERS,
-  TOWER_KEYS, HEROES, ULT_LEVEL, CAST_RANGE, heroPower, towerStats, towerCost, upgradeCost, canUpgrade, PLATE, PERKS, PERK_WAVES, TWISTS, TWIST_WAVES, OATH, PACTS, pactOf,
-} from './data.js';
+  TOWER_KEYS, HEROES, ULT_LEVEL, CAST_RANGE, heroPower, towerStats, towerCost, upgradeCost, canUpgrade, PLATE, PERKS, PERK_WAVES, TWISTS, TWIST_WAVES, OATH, PACTS, pactOf, FOG } from './data.js';
 import { PATH_LEN, CELLS, CELL_POS, BOUNDS, pathPos, cellsNear, canBuild } from './map.js';
 
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -201,6 +200,8 @@ export class Sim {
     this.saveCheckpoint();
     s.phase = 'wave';
     s.wave++;
+    // The first two skills are always ready, so nobody gains by waiting between waves. The ultimate is not.
+    for (const p of s.players) p.cd[0] = p.cd[1] = 0;
     s.players.forEach((p) => (p.ready = false));
     s.spawns = [];
     for (const [k, n, gap, delay] of WAVES[s.wave - 1]) {
@@ -365,7 +366,7 @@ export class Sim {
 
   // ---------------------------------------------------------------- towers
   target(t) {
-    const r = t.st.range * (this.s.twist === 'fog' ? 0.8 : 1) + 0.3, ground = t.k === 'golem' || t.k === 'cauldron' || t.k === 'tide';
+    const r = t.st.range * (this.s.twist === 'fog' ? FOG : 1) + 0.3, ground = t.k === 'golem' || t.k === 'cauldron' || t.k === 'tide';
     let best = null, bv = -Infinity;
     for (const e of this.s.enemies) {
       if (e.hp <= 0 || e.d < 1.5 || (ground && ENEMIES[e.k].fly)) continue;
@@ -392,7 +393,7 @@ export class Sim {
       const spd = e.stun > 0 ? 0 : ENEMIES[e.k].speed * DIFFICULTY[s.difficulty].speed * (e.slowT > 0 ? e.slow : 1);
       const lead = (fl) => pathPos(e.d + spd * fl, {});
       if (t.k === 'arrow') {
-        const es = st.shots === 1 ? [e] : s.enemies.filter((o) => o.hp > 0 && o.d >= 1.5 && Math.hypot(o.x - t.x, o.z - t.z) <= st.range * (s.twist === 'fog' ? 0.8 : 1) + 0.3)
+        const es = st.shots === 1 ? [e] : s.enemies.filter((o) => o.hp > 0 && o.d >= 1.5 && Math.hypot(o.x - t.x, o.z - t.z) <= st.range * (s.twist === 'fog' ? FOG : 1) + 0.3)
           .sort((a, b) => (a === e ? -1 : b === e ? 1 : b.d - a.d)).slice(0, st.shots);
         for (const o of es) {
           const fl = Math.hypot(o.x - t.x, o.z - t.z) / 26;
@@ -498,7 +499,7 @@ export class Sim {
       if (n === 1) this.lay(x, z, r, 'c', 0.45, has('perma') ? 10 : 6, src);
       if (n === 2) { for (const e of this.near(x, z, r)) { e.ma = Math.max(0, e.ma - 70 * P); this.hit(e, 100 * P, 'frost', src); this.stun(e, 2.6); } this.element(x, z, r, 'frost', 20, src); }
     } else {
-      if (n === 0) { if (has('crush')) for (const e of this.near(x, z, r)) { e.pa = Math.max(0, e.pa - 60 * P); e.ma = Math.max(0, e.ma - 60 * P); } for (const e of this.splash(x, z, r, 50 * P, 'phys', src)) this.stun(e, 0.3); }
+      if (n === 0) { if (has('crush')) for (const e of this.near(x, z, r)) { e.pa = Math.max(0, e.pa - 60 * P); e.ma = Math.max(0, e.ma - 60 * P); } for (const e of this.splash(x, z, r, 58 * P, 'phys', src)) this.stun(e, 0.3); }
       if (n === 1) for (const t of s.towers) if (Math.hypot(t.x - x, t.z - z) <= r) t.rally = has('hymn') ? 10 : 6;
       if (n === 2) { for (const e of this.splash(x, z, r, 260 * P, 'phys', src)) this.stun(e, 1.5); if (has('quake')) again(1.1); }
     }
@@ -589,8 +590,10 @@ export class Sim {
       if (e.d >= PATH_LEN - 0.6) {
         const left = (e.hp + e.pa + e.ma) / (e.max + e.pm + e.mm);
         e.hp = 0;
-        const n = Math.min(s.lives, E.leak ? Math.max(1, Math.ceil(E.leak * left)) : 0);
+        // A boss ends the battle however weak it is. Others cost what is left of them.
+        const n = E.boss ? s.lives : Math.min(s.lives, E.leak ? Math.max(1, Math.ceil(E.leak * left)) : 0);
         s.lives -= n; s.leaked += n; (s.leakBy ||= {})[s.wave] = (s.leakBy[s.wave] || 0) + n;
+        if (E.boss) this.ev('breach', e.k);
         if (n) this.ev('leak', n, e.id); else this.ev('escape', e.id);
       }
     }

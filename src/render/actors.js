@@ -6,11 +6,13 @@ import BIN from './characters.bin';
 
 const buf = BIN.buffer.slice(BIN.byteOffset, BIN.byteOffset + BIN.byteLength), cache = {};
 const PARS = `
-  attribute vec2 aJ; attribute float aW; attribute vec3 aF; uniform highp sampler2D bones;
+  attribute vec2 aJ; attribute float aW; attribute vec3 aF; attribute vec4 aU; uniform highp sampler2D bones;
   mat4 boneAt(float j, float f){ int x=int(j+.5)*3, y=int(f+.5); return transpose(mat4(texelFetch(bones,ivec2(x,y),0),texelFetch(bones,ivec2(x+1,y),0),texelFetch(bones,ivec2(x+2,y),0),vec4(0,0,0,1))); }
-  mat4 poseAt(float f){ mat4 m=boneAt(aJ.x,f); if(aW>.01) m=m*(1.-aW)+boneAt(aJ.y,f)*aW; return m; }
+  mat4 mixAt(float j, vec3 f){ return f.z<.01 ? boneAt(j,f.x) : boneAt(j,f.x)*(1.-f.z)+boneAt(j,f.y)*f.z; }
+  // Bones 2 to 14 are the body above the hips. They can play another clip and turn, so a hero strikes while walking.
+  mat4 jointAt(float j){ if(aU.x<0. || j<1.5 || j>14.5) return mixAt(j,aF); float c=cos(aU.w), s=sin(aU.w); return mat4(c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1)*mixAt(j,aU.xyz); }
   mat4 gPose;
-  mat4 actorPose(){ return aF.z<.01 ? poseAt(aF.x) : poseAt(aF.x)*(1.-aF.z)+poseAt(aF.y)*aF.z; }
+  mat4 actorPose(){ mat4 m=jointAt(aJ.x); if(aW>.01) m=m*(1.-aW)+jointAt(aJ.y)*aW; return m; }
 `;
 const patch = (rim) => function (s) {
   s.uniforms.bones = { value: this.userData.bones };
@@ -43,14 +45,18 @@ export class Actors extends THREE.InstancedMesh {
   constructor(kind, max) {
     const d = load(kind), g = new THREE.BufferGeometry(); g.index = d.g.index; for (const a in d.g.attributes) g.setAttribute(a, d.g.attributes[a]);
     const f = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aF', f);
-    super(g, d.mat, max); this.customDepthMaterial = d.depth; this.frame = f; this.clips = d.clips; this.castShadow = true; this.frustumCulled = false;
+    const u = new THREE.InstancedBufferAttribute(new Float32Array(max * 4).fill(-1), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aU', u);
+    super(g, d.mat, max); this.customDepthMaterial = d.depth; this.frame = f; this.upperFrame = u; this.clips = d.clips; this.castShadow = true; this.frustumCulled = false;
   }
   length(clip) { return (this.clips[clip] || this.clips.move)[2]; }
   // Put copy i at time t (seconds) of a clip. Looping clips wrap, others hold their last pose.
-  pose(i, clip, t) {
+  pose(i, clip, t) { this.frame.setXYZ(i, ...this.at(clip, t)); }
+  // Give the upper body its own clip and turn it by `yaw`. No clip: it follows the legs again.
+  upper(i, clip, t, yaw) { if (clip) this.upperFrame.setXYZW(i, ...this.at(clip, t), yaw); else if (this.upperFrame.getX(i) >= 0) this.upperFrame.setX(i, -1); else return; this.upperFrame.needsUpdate = true; }
+  at(clip, t) {
     const [s, n, d, loop] = this.clips[clip] || this.clips.move; let p = (t / d) * (loop ? n : n - 1);
     if (loop) p = ((p % n) + n) % n; else p = Math.max(0, Math.min(n - 1, p));
-    const a = Math.floor(p); this.frame.setXYZ(i, s + a, s + (loop ? (a + 1) % n : Math.min(n - 1, a + 1)), p - a);
+    const a = Math.floor(p); return [s + a, s + (loop ? (a + 1) % n : Math.min(n - 1, a + 1)), p - a];
   }
   done(n) { this.count = n; this.instanceMatrix.needsUpdate = true; this.frame.needsUpdate = true; if (this.instanceColor) this.instanceColor.needsUpdate = true; }
 }

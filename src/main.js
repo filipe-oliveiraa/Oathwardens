@@ -142,7 +142,7 @@ $('again').onclick = () => {
   if (role === 'host') { if (ally) { lobby.players[1].ready = false; link.send({ t: 'back' }); } else lobby.players.length = 1; }
   syncLobby();
 };
-$('codexClose').onclick = () => ui.codex(); $('codexPause').onclick = () => ui.codex(); $('howto').onclick = () => ui.codex();
+$('codexClose').onclick = () => ui.codex(); $('codexPause').onclick = () => ui.codex(); $('howto').onclick = () => ui.codex(); $('learn').onclick = () => { $('intro').hidden = false; $('introGo').focus(); };
 for (const [id, k] of [['vSound', 'sound'], ['vMusic', 'music'], ['vShake', 'shake']]) { $(id).value = set[k]; $(id).oninput = (e) => { set[k] = +e.target.value; applySettings(); }; }
 $('vCalm').checked = set.calm; $('vCalm').onchange = (e) => { set.calm = e.target.checked; applySettings(); }; $('vLow').checked = set.quality === 'low'; $('vLow').onchange = (e) => { set.quality = e.target.checked ? 'low' : 'high'; applySettings(); };
 addEventListener('beforeunload', (e) => { if (session && role !== 'guest' && session.sim.s.wave > 0 && !['won', 'lost'].includes(session.sim.s.phase)) e.preventDefault(); });

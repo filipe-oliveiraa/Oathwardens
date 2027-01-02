@@ -4,7 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { PATH, PATH_LEN, BLOCKERS, BOUNDS, CELL_POS, pathPos, distToPath } from '../sim/map.js';
-import { ENEMIES, ENEMY_KEYS, TOWER_KEYS, HEROES, towerStats } from '../sim/data.js';
+import { ENEMIES, ENEMY_KEYS, TOWER_KEYS, HEROES, towerStats, FOG } from '../sim/data.js';
 import { PROPS, GLOWS, towerModel } from './models.js';
 import { Actors, TALL, STRIDE } from './actors.js';
 import { makeSurface } from './surface.js';
@@ -14,7 +14,7 @@ export const PLAYER_COLORS = ['#ffb347', '#5fe0d0'];
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const now0 = (w) => w.time;
 // The light changes with the twist of the wave.
-const MOODS = { none: { sky: '#cfd8ff', sun: '#ffc890', fog: '#4a6478' }, blood: { sky: '#d6b4c4', sun: '#ff9c7c', fog: '#6a2836' }, fog: { sky: '#a9bcc4', sun: '#b9c2b8', fog: '#8fa6a8', near: 1 }, ward: { sky: '#c9b0ff', sun: '#d9a8ff', fog: '#54407a' }, plate: { sky: '#dfe3e8', sun: '#ffe0b0', fog: '#565f6c' } };
+const MOODS = { none: { sky: '#cfd8ff', sun: '#ffc890', fog: '#4a6478' }, blood: { sky: '#d6b4c4', sun: '#ff9c7c', fog: '#6a2836' }, fog: { sky: '#b4c8dc', sun: '#e6d2c0', fog: '#5c7484' }, ward: { sky: '#c9b0ff', sun: '#d9a8ff', fog: '#54407a' }, plate: { sky: '#dfe3e8', sun: '#ffe0b0', fog: '#565f6c' } };
 const hash = (n) => { const s = Math.sin(n * 91.7) * 4375.85; return s - Math.floor(s); };
 const MAXE = 220, UP = V(0, 1, 0);
 
@@ -148,7 +148,7 @@ export class World {
     const disc = (c, a) => { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: a, depthWrite: false, toneMapped: false })); m.renderOrder = 2; m.position.y = 0.09; m.visible = false; this.scene.add(m);
       const rim = new THREE.Mesh(new THREE.RingGeometry(0.975, 1, 72).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false })); rim.renderOrder = 2; m.add(rim); m.rim = rim; return m; };
     this.wall = new THREE.Mesh(GLOWS.wall(), this.shine); this.wall.visible = false; this.wall.castShadow = true; this.scene.add(this.wall);
-    this.rangeDisc = disc('#fff3c4', 0.13); this.aimDisc = disc('#ff9a4d', 0.22);
+    this.rangeDisc = disc('#fff3c4', 0.13); this.aimDisc = disc('#ff9a4d', 0.22); this.lostRim = disc('#ff6a5a', 0.1); this.reachDisc = disc('#ffffff', 0.05);
     this.ghostMat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.72, flatShading: true });
     this.ghost = new THREE.Group(); this.ghost.visible = false; this.ghost.add(new THREE.Mesh(undefined, this.ghostMat), new THREE.Mesh(undefined, this.ghostMat), new THREE.Mesh(undefined, this.ghostMat)); this.scene.add(this.ghost);
     this.shots = { arrow: new THREE.BoxGeometry(0.06, 0.06, 0.75), orb: new THREE.IcosahedronGeometry(0.2, 1) };
@@ -229,7 +229,7 @@ export class World {
       case 'bolt': { const t = a[0] ? tw(a[0]) : null; let from = t ? V(t.x, t.def.y + 0.2, t.z) : V(a[1], 1.5, a[2]); if (t) t.kick = 1;
         a[3].forEach((id) => { const p = this.enemyPos(id); if (!p) return; fx.bolt(from, p); fx.burst(p.x, p.y, p.z, 3, { color: '#bcd0ff', speed: 3, life: 0.2, size: 0.22, add: 1, glow: 1.5 }); from = p; }); audio.play('bolt', from.x, 0.6); break; }
       case 'slam': { const t = tw(a[0]); if (!t) break; t.kick = 1; t.hit = this.time; fx.ring(t.x, t.z, a[1], '#e6d5a8', 0.4); fx.burst(t.x, 0.15, t.z, 12, { color: '#b9a077', speed: 5, life: 0.5, size: 0.6, end: 1, alpha: 0.5, lift: 0.1, drag: 4, spread: 1 }); audio.play('slam', t.x, 0.55); break; }
-      case 'zap': { const h = this.heroes[a[0]], p = this.enemyPos(a[1]); if (!h || !p) break; h.act = ['act', now0(this), 1.7]; const c = HEROES[h.k].color;
+      case 'zap': { const h = this.heroes[a[0]], p = this.enemyPos(a[1]); if (!h || !p) break; h.act = ['act', now0(this), 1.7]; h.aim = a[1]; const c = HEROES[h.k].color;
         if (h.k === 'knight') { fx.burst(p.x, p.y, p.z, 5, { color: '#fff3d0', speed: 4, life: 0.2, size: 0.24, add: 1 }); audio.play('hit', p.x, 0.35); }
         else { const m = new THREE.Mesh(this.shots.orb, this.shotMat[{ witch: 'fire', storm: 'water', frost: 'ice' }[h.k]]); m.scale.setScalar(0.7); const o = V(h.x, 1.4, h.z); m.position.copy(o); fx.fly(m, o, () => this.enemyPos(a[1]), 0.16, 0.1, null, (q) => fx.burst(q.x, q.y, q.z, 4, { color: c, speed: 2.6, life: 0.25, size: 0.25, add: 1 })); } break; }
       case 'die': { const E = this.gone.get(a[0]) || this.enemies.get(a[0]); if (!E || E.px === undefined) break; if (this.corpses.length < 60) this.corpses.push({ e: E, t: 0 }); const S = ENEMIES[a[1]], big = S.boss ? 60 : S.size > 1.4 ? 22 : 9; const col = { husk: '#a3ad78', imp: '#ff7a3c', bone: '#e9dfc4', hex: '#b57bff', garg: '#9fb0b8', brood: '#d8678f', spawn: '#d8678f', shaman: '#6dffa8', ogre: '#b0926c', gilded: '#ffd35c', bell: '#ffce6a', king: '#7dffdd' }[a[1]];
@@ -247,7 +247,7 @@ export class World {
         if (a[0] === 'boom') { fx.shake(0.3); fx.ring(x, z, 2 + n * 0.3, '#eaff8a', 0.45); }
         audio.play(D[2], x, 0.7); ui.float(x, z, (a[3] ? 'Oathbond ' : '') + D[0], a[3] ? '#ffe08a' : D[1], a[3]); if (a[3]) { fx.ring(x, z, 3.4, '#ffe08a', 0.7); audio.play('bond', x); } break; }
       case 'steam': { const c = CELL_POS[a[0]]; fx.burst(c[0], 0.3, c[1], 3, { color: '#e8eeee', speed: 0.8, life: 1.1, size: 0.9, end: 1.9, alpha: 0.3, up: 1.1, spread: 0.7 }); if (hash(this.time) > 0.6) audio.play('steam', c[0], 0.3); break; }
-      case 'cast': { const h = this.heroes[a[0]]; if (h) h.act = [a[1] === 2 ? 'ult' : 'act', now0(this), 1.4]; const r = HEROES[h.k].skills[a[1]].r, c = HEROES[h.k].color; fx.ring(a[2], a[3], r, c, a[4]); if (h.k === 'witch' && a[1] === 2) { const m = new THREE.Mesh(this.shots.orb, this.shotMat.fire); m.scale.setScalar(5); m.position.set(a[2] - 7, 17, a[3] - 7); fx.fly(m, m.position.clone(), V(a[2], 0, a[3]), a[4], 0, (p) => fx.burst(p.x, p.y, p.z, 3, { color: '#ffae3c', color2: '#ff4a12', speed: 1, life: 0.5, size: 1.3, add: 1, spread: 0.5 })); }
+      case 'cast': { const h = this.heroes[a[0]]; if (h) { h.act = [a[1] === 2 ? 'ult' : 'act', now0(this), 1.4]; h.aim = 0; h.ax = a[2]; h.az = a[3]; } const r = HEROES[h.k].skills[a[1]].r, c = HEROES[h.k].color; fx.ring(a[2], a[3], r, c, a[4]); if (h.k === 'witch' && a[1] === 2) { const m = new THREE.Mesh(this.shots.orb, this.shotMat.fire); m.scale.setScalar(5); m.position.set(a[2] - 7, 17, a[3] - 7); fx.fly(m, m.position.clone(), V(a[2], 0, a[3]), a[4], 0, (p) => fx.burst(p.x, p.y, p.z, 3, { color: '#ffae3c', color2: '#ff4a12', speed: 1, life: 0.5, size: 1.3, add: 1, spread: 0.5 })); }
         else if (h.k === 'witch') { const m = new THREE.Mesh(this.shots.orb, this.shotMat[a[1] ? 'oil' : 'fire']); m.scale.setScalar(1.5); const o = V(h.x, 1.5, h.z); m.position.copy(o); fx.fly(m, o, V(a[2], 0.2, a[3]), a[4], 2); } audio.play('cast', a[2]); break; }
       case 'skill': { const [h, n, x, z, r] = a, c = HEROES[h].color, ult = n === 2;
         if (ult) { fx.shake(0.65); fx.ring(x, z, r * 1.25, c, 0.7); }
@@ -336,6 +336,7 @@ export class World {
       if (d.slam) { top.position.y = d.y; top.scale.setScalar(d.size); const u = now - (t.hit ?? -9); top.rotation.y += Math.atan2(Math.sin((t.face || 0) - top.rotation.y), Math.cos((t.face || 0) - top.rotation.y)) * Math.min(1, dt * 8); if (u < 0.62) top.pose(0, 'act', 0.35 + u * 1.5); else top.pose(0, 'move', now + t.id); top.done(1); }
       if (t.k === 'cauldron') top.rotation.y = now * 0.9;
       if (t.fl & 1) { t.g.rotation.z = Math.sin(now * 40) * 0.03; if (Math.random() < dt * 6) fx.p(t.x, 2.4, t.z, 0, 0.6, 0, { life: 0.7, size: 0.35, c: [0.5, 0.5, 0.58], a: 0.7 }); } else t.g.rotation.z = 0;
+      if (this.snap && this.snap.tw === 'fog' && Math.random() < dt * 2.5) { const a = Math.random() * 6.28; fx.p(t.x + Math.cos(a) * 0.9, 0.5 + Math.random() * 0.8, t.z + Math.sin(a) * 0.9, Math.cos(a + 1.57) * 0.5, 0.1, Math.sin(a + 1.57) * 0.5, { life: 1.8, size: 0.9, end: 1.5, c: [0.62, 0.72, 0.82], a: 0.28 }); }
       if (t.fl & 2 && Math.random() < dt * 8) fx.p(t.x + Math.random() - 0.5, 0.4, t.z + Math.random() - 0.5, 0, 2, 0, { life: 0.8, size: 0.24, c: [1.5, 1.1, 0.3], add: 1 });
       if (t.tier === 3 && Math.random() < dt * 3) fx.p(t.x + Math.random() - 0.5, 0.5, t.z + Math.random() - 0.5, 0, 1.1, 0, { life: 1.2, size: 0.17, c: [1.6, 1.25, 0.6], add: 1 });
     }
@@ -345,15 +346,19 @@ export class World {
       h.f += Math.atan2(Math.sin(h.tf - h.f), Math.cos(h.tf - h.f)) * Math.min(1, dt * 14); 
       h.g.position.set(h.x, 0, h.z); h.m.rotation.y = h.f;
       if (h.act && (now - h.act[1]) * h.act[2] > h.m.length(h.act[0]) * 0.85) h.act = null;
-      if (h.act && !mv) h.m.pose(0, h.act[0], (now - h.act[1]) * h.act[2]); else if (mv) h.m.pose(0, 'move', (h.walk / 13) * 1.25); else h.m.pose(0, 'idle', now);
+      // While walking, the legs keep going and the body turns to the target and strikes.
+      const u = h.act && (now - h.act[1]) * h.act[2], foe = h.aim ? this.enemyPos(h.aim) : null; if (foe) { h.ax = foe.x; h.az = foe.z; }
+      const want = h.act && mv && h.ax !== undefined ? Math.atan2(h.ax - h.x, h.az - h.z) - h.f : 0, turn = Math.max(-1.5, Math.min(1.5, Math.atan2(Math.sin(want), Math.cos(want)))); h.twist = (h.twist || 0) + (turn - (h.twist || 0)) * Math.min(1, dt * 18);
+      if (h.act && mv) h.m.upper(0, h.act[0], u, h.twist); else if (mv && Math.abs(h.twist) > 0.02) h.m.upper(0, 'move', (h.walk / 13) * 1.25, h.twist); else h.m.upper(0);
+      if (h.act && !mv) h.m.pose(0, h.act[0], u); else if (mv) h.m.pose(0, 'move', (h.walk / 13) * 1.25); else h.m.pose(0, 'idle', now);
       h.m.done(1);
     }
     // Ambient life: flames on burning road, drifting motes.
     const S = this.surface; S.update(this.snap ? this.snap.c : '', dt, now);
     for (let i = 0; i < CELL_POS.length; i++) { const k = S.kindAt(i); if ((k === 2 || k === 3) && Math.random() < dt * (k === 3 ? 9 : 4)) fx.p(CELL_POS[i][0] + (Math.random() - 0.5) * 1.7, 0.2, CELL_POS[i][1] + (Math.random() - 0.5) * 1.7, 0, 1.8 + Math.random(), 0, { life: 0.55, size: k === 3 ? 0.75 : 0.5, c: [1.6, 0.6, 0.12], add: 1, a: 0.75 }); }
     if (Math.random() < dt * 9) fx.p((Math.random() - 0.5) * 48, 0.5 + Math.random() * 2, (Math.random() - 0.5) * 23, (Math.random() - 0.5) * 0.5, 0.25, (Math.random() - 0.5) * 0.5, { life: 4, size: 0.15, end: 0.02, c: Math.random() > 0.5 ? [0.5, 1.7, 1.5] : [1.6, 1.25, 0.6], add: 1, a: 0.9 });
-    const tw = this.snap ? this.snap.tw : null, M = (this.mood ||= { sky: new THREE.Color('#cfd8ff'), sun: new THREE.Color('#ffc890'), fog: new THREE.Color('#4a6478'), k: 0 }), G = MOODS[tw] || MOODS.none, ease = Math.min(1, dt * 1.2);
-    this.sky.color.lerp(col.set(G.sky), ease); this.sun.color.lerp(col.set(G.sun), ease); this.scene.fog.color.lerp(col.set(G.fog), ease); M.k += ((G.near || 0) - M.k) * ease; this.scene.fog.near = this.fogAt + 14 - M.k * 44; this.scene.fog.far = this.fogAt + 62 - M.k * 18;
+    const tw = this.snap ? this.snap.tw : null, M = (this.mood ||= { sky: new THREE.Color('#cfd8ff'), sun: new THREE.Color('#ffc890'), fog: new THREE.Color('#4a6478') }), G = MOODS[tw] || MOODS.none, ease = Math.min(1, dt * 1.2);
+    this.sky.color.lerp(col.set(G.sky), ease); this.sun.color.lerp(col.set(G.sun), ease); this.scene.fog.color.lerp(col.set(G.fog), ease);
     const wl = (this.snap && this.snap.wl) || []; if (wl.length && !this.wall.visible) { const [x, z, d] = wl[0], q = pathPos(d, {}); this.wall.position.set(x, 0, z); this.wall.rotation.y = Math.atan2(-q.dz, q.dx); this.wallT = now; } this.wall.visible = wl.length > 0; if (this.wall.visible) { this.wall.scale.y = Math.min(1, (now - this.wallT) * 5); if (Math.random() < dt * 14) fx.p(this.wall.position.x + Math.random() - 0.5, Math.random() * 2.5, this.wall.position.z + (Math.random() - 0.5) * 2.4, 0, 0.5, 0, { life: 0.9, size: 0.25, c: [0.9, 1.3, 1.5], add: 1 }); }
     this.clock.value = now; this.ground.emissiveIntensity = 0.95 + Math.sin(now * 1.3) * 0.3; this.islands.forEach((m, i) => { m.position.y = 5 + (i % 3) + Math.sin(now * 0.5 + i) * 0.35; m.rotation.y = now * 0.05 + i; });
     this.heart.rotation.y = now; this.heart.position.y = 1.9 + Math.sin(now * 1.6) * 0.12; this.hurt = Math.max(0, (this.hurt || 0) - dt * 1.6);
@@ -401,12 +406,16 @@ export class World {
   project(x, y, z) { const v = V(x, y, z).project(this.cam); return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]; }
 
   showGhost(k, x, z, ok) {
-    const g = this.ghost; g.visible = !!k; this.rangeDisc.visible = !!k; if (!k) return;
+    const g = this.ghost; g.visible = !!k; this.rangeDisc.visible = !!k; this.lostRim.visible = false; if (!k) return;
     if (g.k !== k) { g.k = k; const M = towerModel(k, 0, 0); g.children[0].geometry = M.baseGeo; g.children[1].geometry = M.topGeo; g.children[1].position.y = M.y; g.children[2].geometry = M.litGeo; if (M.actor && !this.ghostFigure) { const f = (this.ghostFigure = new Actors(M.actor, 1)); f.setMatrixAt(0, new THREE.Matrix4()); f.pose(0, 'move', 0); f.done(1); f.position.y = M.y; g.add(f); } if (this.ghostFigure) this.ghostFigure.visible = !!M.actor; }
-    g.position.set(x, 0, z); this.ghostMat.color.set(ok ? '#ffffff' : '#ff6a5a'); this.ghostMat.emissive.set(ok ? '#000000' : '#6a1008'); this.disc(this.rangeDisc, x, z, towerStats(k, 0, 0).range, ok ? '#fff3c4' : '#ff7a6a');
+    g.position.set(x, 0, z); this.ghostMat.color.set(ok ? '#ffffff' : '#ff6a5a'); this.ghostMat.emissive.set(ok ? '#000000' : '#6a1008'); this.reach(x, z, towerStats(k, 0, 0).range, ok ? '#fff3c4' : '#ff7a6a');
   }
   disc(m, x, z, r, c) { m.visible = true; m.position.x = x; m.position.z = z; m.scale.set(r, 1, r); m.material.color.set(c); m.rim.material.color.set(c); }
-  showRange(t, r) { if (!t) this.rangeDisc.visible = false; else this.disc(this.rangeDisc, t.x, t.z, r, '#fff3c4'); }
+  showRange(t, r, tower) { this.lostRim.visible = false; if (!t) this.rangeDisc.visible = false; else if (tower) this.reach(t.x, t.z, r, '#fff3c4'); else this.disc(this.rangeDisc, t.x, t.z, r, '#fff3c4'); }
+  // A tower's range. In Grave Fog the red band is the part it lost.
+  reach(x, z, r, c) { const fog = this.snap && this.snap.tw === 'fog'; this.disc(this.rangeDisc, x, z, r * (fog ? FOG : 1), c); if (fog) this.disc(this.lostRim, x, z, r, '#ff6a5a'); }
+  // How far a hero attacks by itself.
+  showReach(h, r, c) { if (!h) this.reachDisc.visible = false; else this.disc(this.reachDisc, h.x, h.z, r, c); }
   showAim(on, x, z, r, c) { if (!on) this.aimDisc.visible = false; else this.disc(this.aimDisc, x, z, r, c); }
 
   // Portraits for the interface, drawn from the same models as the battlefield.

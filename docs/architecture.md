@@ -66,9 +66,15 @@ Each kind of character is one mesh, drawn once per copy by the graphics card. `A
 | `act` | Hero attacks, and a boss raising its bell |
 | `idle`, `ult` | Heroes only |
 
+A figure can play one clip on the legs and another above the hips, turned to one side. `upper()` in `Actors` does this, so heroes strike while walking.
+
 ## Towers
 
 `TOWER_DEF` in `src/render/models.js` assembles each tower from building pieces and simple shapes, once per tier and path, and keeps the result. The Stonewarden borrows a golem from `Actors` and gives it back when the tower is sold.
+
+## Hints for new players
+
+`coach()` in `src/ui/ui.js` holds the hints in order. Each has a condition, a text, and optionally a button to highlight and spots to mark. The first one whose condition holds is shown. Keep each to one idea, and let it disappear when the player has done it. The introduction shows once per browser. The browser tests skip it, see `tools/browser.mjs`.
 
 ## Scenery
 

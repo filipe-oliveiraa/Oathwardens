@@ -1,5 +1,5 @@
 // Every balance number in the game lives here. Run `npm run balance` after changing one.
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 export const TICK = 1 / 30;
 export const SELL = 0.75;
 export const MAX_LEVEL = 10;
@@ -39,8 +39,8 @@ export const ENEMIES = {
   shaman:  { name: 'Grave Shaman',  hp: 62,  speed: 2.2, pa: 0,   ma: 70,  gold: 18, leak: 3,  size: 1.15, heal: 0.05, text: 'Heals everyone around it. Kill it first.' },
   ogre:    { name: 'Barrow Ogre',   hp: 260, speed: 1.55, pa: 260, ma: 0,   gold: 38, leak: 10, size: 1.8,  text: 'Huge, slow and armoured.' },
   gilded:  { name: 'Gilded Imp',    hp: 120, speed: 4.6, pa: 0,   ma: 0,   gold: 100, leak: 0, size: 1.05, model: 'imp', text: 'Runs off with a purse of gold. Harmless, but worth catching.' },
-  bell:    { name: 'The Bellwarden', hp: 800, speed: 1.35, pa: 900, ma: 0, gold: 180, leak: 80, size: 2.3, boss: true, text: 'Heavy physical armour. Its bell silences nearby towers.' },
-  king:    { name: 'The Hollow King', hp: 1700, speed: 1.15, pa: 2100, ma: 0, gold: 0, leak: 250, size: 2.8, boss: true, text: 'Swaps physical armour for magic armour as he weakens. Unhurt, he can end any battle.' },
+  bell:    { name: 'The Bellwarden', hp: 800, speed: 1.35, pa: 900, ma: 0, gold: 180, size: 2.3, boss: true, text: 'Heavy physical armour. Its bell silences nearby towers. If it reaches the shrine, you lose.' },
+  king:    { name: 'The Hollow King', hp: 1050, speed: 1.15, pa: 1250, ma: 0, gold: 0, size: 2.8, boss: true, text: 'Swaps physical armour for magic armour as he weakens. If he reaches the shrine, you lose.' },
 };
 export const ENEMY_KEYS = Object.keys(ENEMIES);
 
@@ -195,7 +195,7 @@ export const HEROES = {
       { name: 'Glacier', cd: 11, r: 2.5, text: 'Covers the road in ice.' },
       { name: 'Deep Winter', cd: 60, r: 5.5, text: 'Breaks magic armour and freezes everything nearby.' }] },
   knight: { name: 'Oathblade', color: '#e0c27a', text: 'Breaks armour and inspires towers.',
-    attack: { dmg: 14, cd: 0.8, range: 2.8, type: 'phys' },
+    attack: { dmg: 16, cd: 0.8, range: 2.8, type: 'phys' },
     skills: [
       { name: 'Shield Slam', cd: 6, r: 2.1, text: 'Physical burst. Good against magic armour.' },
       { name: 'Rally', cd: 15, r: 5, text: 'Towers in the circle attack 40% faster for 6 seconds.' },
@@ -254,6 +254,7 @@ export const PERKS = {
 // ---------------------------------------------------------------- wave twists
 // Before these waves the players choose between an easier and a harder twist. gold is the total reward.
 export const TWIST_WAVES = [5, 9, 13, 17];
+export const FOG = 0.8; // how far towers see in Grave Fog
 export const TWISTS = {
   swarm: { name: 'Swarm', text: 'Half again as many enemies, each a quarter weaker.', gold: 50 },
   swift: { name: 'Restless Dead', text: 'Enemies are 15% faster.', gold: 50 },

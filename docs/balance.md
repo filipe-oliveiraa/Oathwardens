@@ -8,7 +8,8 @@ The structure follows Bloons TD 5. The numbers are our own, because the towers a
 
 | Rule | How it works here |
 |---|---|
-| A leak costs what is left of the enemy | `leak` is the cost of an unhurt enemy. A boss at 20% strength costs 20% of its `leak`, so damage is never wasted |
+| A leak costs what is left of the enemy | `leak` is the cost of an unhurt enemy. An ogre at half strength costs half its `leak`, so damage is never wasted |
+| A boss must not get through | It ends the battle, however weak it is |
 | Difficulty changes lives, prices and speed | Enemy health is the same on every difficulty |
 | Two upgrade paths, one specialisation | Once a path reaches tier 2, the other stops at tier 1 |
 | Income from kills and from finishing waves | Each player gets an equal share, whoever lands the kill |
@@ -21,6 +22,7 @@ Further reading: [lives](https://bloons.fandom.com/wiki/Lives) and [difficulty](
 - **Two armours.** Physical armour only stops physical damage, and magic armour only stops magic. Magic armour also blocks slows, stuns, burns and poison.
 - **Plate.** While physical armour holds, each physical hit loses a flat amount (`PLATE`). Many light hits suffer most.
 - **Copies cost more.** Each tower of a kind you own makes the next one dearer (`COPY_COST`).
+- **Skills are ready each wave.** The first two skills reset when a wave starts, so waiting gains nothing. The ultimate does not.
 - **Stun protection.** After a stun, an enemy cannot be stunned again for a short time.
 - **Oathbond.** A combo made by both players is stronger, pays both, and fills the oath most.
 - **The oath fills slowly.** Combos count at most once per short interval, so no tower fills it alone. A battle sees about three to six joint spells.
@@ -42,13 +44,13 @@ Bots give these results in `npm run balance`. Automated tests guard the ones mar
 | Battle | Target |
 |---|---|
 | Story, any build | Wins nearly always * |
-| Classic, two players, any two planned builds | Wins 90% or more, with lives lost * |
+| Classic, two players, any two planned builds | Wins about 90% or more, with lives lost * |
 | Classic, any single tower type | Fewer lives left than the mixed build * |
-| Classic, each hero across all builds | Win rates within 25 points of each other |
+| Classic, each hero alone across all builds | Win rates within 45 points of each other |
 | Classic, hero left idle | Loses * |
 | Classic, two players, easy or hard twists | About the same lives left. The risk is worth it, but not free |
 | Classic, two players, no joint spell | Still wins, with clearly fewer lives |
-| Heroic, two players | Wins about 30% to 95%, depending on the build and the heroes |
+| Heroic, two players | Wins about 40% to 95%, depending on the build and the heroes |
 
 Bots buy on a fixed plan, place towers roughly, and never plan combos. Use them to compare builds and catch mistakes. How hard the game *feels* still needs people.
 
@@ -64,7 +66,7 @@ Bots buy on a fixed plan, place towers roughly, and never plan combos. Use them 
 | One wave is off | That line in `WAVES` |
 | Two players have it easier than one | `coopHp`, `coopIncome` |
 | Nobody builds a tower | Its price first, then its damage |
-| A boss decides everything | Its `pa`, or its `leak` |
+| A boss decides everything | Its `hp` and `pa` |
 | Joint spells come too often or too rarely | `OATH` |
 
 4. Run `npm run balance 16` again and compare.

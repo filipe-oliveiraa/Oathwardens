@@ -1,11 +1,13 @@
-import { TOWERS, TOWER_KEYS, HEROES, ENEMIES, WAVES, COMBOS, MODES, SELL, ULT_LEVEL, CAST_RANGE, towerCost, upgradeCost, towerStats, canUpgrade, PERKS, TWISTS, PACTS, pactOf, DIFFICULTY } from '../sim/data.js';
-import { canBuild } from '../sim/map.js';
+import { TOWERS, TOWER_KEYS, HEROES, ENEMIES, WAVES, COMBOS, MODES, SELL, ULT_LEVEL, CAST_RANGE, towerCost, upgradeCost, towerStats, canUpgrade, PERKS, TWISTS, PACTS, pactOf, DIFFICULTY, ENEMY_KEYS } from '../sim/data.js';
+import { canBuild, PATH_LEN, CELL_POS, BOUNDS } from '../sim/map.js';
 import { PLAYER_COLORS } from '../render/world.js';
 import { ICON } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 const ELEMENT = { phys: 'Physical', fire: 'Fire', water: 'Water', shock: 'Lightning', poison: 'Poison', frost: 'Frost' };
 const MODE_TEXT = { first: 'First in line', last: 'Last in line', strong: 'Strongest', close: 'Closest' };
+// Good first building spots: the ones that reach the most road, spread out.
+const SPOTS = (() => { const all = [], out = []; for (let x = -BOUNDS.x + 1; x < BOUNDS.x; x += 0.8) for (let z = -7; z < 7; z += 0.8) if (canBuild(x, z, [])) all.push([x, z, CELL_POS.filter((c) => Math.hypot(c[0] - x, c[1] - z) < 5).length]); all.sort((a, b) => b[2] - a[2]); for (const q of all) if (out.length < 8 && out.every((o) => Math.hypot(o[0] - q[0], o[1] - q[1]) > 5)) out.push(q); return out; })();
 export const EMOTES = ['♥', 'Nice!', 'Help!', 'Combo?'];
 // Build an element. Text always goes through textContent, so a player name can never become markup.
 export const h = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const k in props) { if (k === 'class') e.className = props[k]; else if (k === 'icon') e.innerHTML = ICON[props[k]]; else if (k.startsWith('on')) e.addEventListener(k.slice(2), props[k]); else if (k in e && k !== 'style') e[k] = props[k]; else e.setAttribute(k, props[k]); } e.append(...kids.filter((x) => x !== null && x !== undefined)); return e; };
@@ -15,8 +17,8 @@ export class UI {
     Object.assign(this, { world, audio, set: settings, pics, mode: null, sel: 0, mouse: { x: 0, z: 0, cx: 0, cy: 0, in: false }, floats: [], tip: 0 });
     this.build(); this.input();
   }
-  start(session) { this.s = session; this.me = session.me; this.snap = null; this.sel = 0; this.mode = null; this.tip = 0; this.tipAt = 0; this.wasWave = -1; this.chat = []; $('bubbles').replaceChildren(); document.body.classList.add('playing'); $('panel').hidden = true; this.skills = null; this.choiceKey = null; $('choice').hidden = true; }
-  stop() { this.s = null; this.world.showGhost(null); this.world.showAim(false); this.world.showRange(null); document.body.classList.remove('playing'); for (const k of ['panel', 'end', 'pause', 'tip', 'tooltip', 'codex']) $(k).hidden = true; }
+  start(session) { this.s = session; this.me = session.me; this.snap = null; this.sel = 0; this.mode = null; this.tip = 0; this.tipAt = 0; this.wasWave = -1; this.chat = []; $('bubbles').replaceChildren(); document.body.classList.add('playing'); $('panel').hidden = true; this.skills = null; this.choiceKey = null; $('choice').hidden = true; this.struck = this.walked = this.castOnce = this.comboSeen = false; this.alarmed = 0; this.fell = ''; this.marks = []; $('intro').hidden = !!this.set.seen; }
+  stop() { this.s = null; this.world.showGhost(null); this.world.showAim(false); this.world.showRange(null); this.world.showReach(null); this.marks = []; document.body.classList.remove('playing'); for (const k of ['panel', 'end', 'pause', 'tip', 'tooltip', 'codex', 'intro']) $(k).hidden = true; }
 
   build() {
     $('cards').replaceChildren(...TOWER_KEYS.map((k, i) => {
@@ -31,6 +33,7 @@ export class UI {
     $('oath').onclick = () => this.oath();
     this.hover($('oath'), () => { const p = PACTS[this.pactKey()]; return [p.name, 'Joint spell', p.text, this.snap.p.length > 1 ? 'Combos fill the ring. When it is full, both of you press R within two seconds.' : 'Combos fill the ring. When it is full, point at the road and press R.']; });
     this.hover($('portrait'), () => { const me = this.snap.p[this.me]; return [HEROES[me.h].name, `Level ${this.snap.lv}`, ...(me.k.length ? me.k.map((k) => `${PERKS[k].name}: ${PERKS[k].text}`) : ['No perks yet. You choose one after some waves.'])]; });
+    $('introGo').onclick = () => { $('intro').hidden = true; this.set.seen = true; this.onSettings?.(); };
     $('gift').onclick = () => this.gift(); $('menuBtn').onclick = () => this.send({ c: 'pause' }); $('codexBtn').onclick = () => this.codex(); $('tip').querySelector('button').onclick = () => { this.tip = 9; $('tip').hidden = true; };
     this.hover($('gift'), () => ['Send 50 gold', '', 'Gives 50 of your gold to your ally. Shortcut: G']); this.hover($('auto'), () => ['Auto start', '', 'Starts each wave as soon as the last one ends.']);
   }
@@ -73,7 +76,7 @@ export class UI {
     cv.addEventListener('pointerdown', (e) => {
       if (!this.s || !this.snap) return; at(e); const m = this.mouse; if (document.activeElement) document.activeElement.blur();
       if (e.button === 1 || (e.button === 0 && e.altKey)) { e.preventDefault(); return this.send({ c: 'ping', x: m.x, z: m.z }); }
-      if (e.button === 2) { if (this.mode) return this.cancel(); this.drag = performance.now(); this.world.fx.ring(m.x, m.z, 0.8, PLAYER_COLORS[this.me], 0.35); return this.send({ c: 'move', x: m.x, z: m.z }); }
+      if (e.button === 2) { if (this.mode) return this.cancel(); this.drag = performance.now(); this.walked = true; this.reachT = 1.6; this.world.fx.ring(m.x, m.z, 0.8, PLAYER_COLORS[this.me], 0.35); return this.send({ c: 'move', x: m.x, z: m.z }); }
       if (e.button !== 0) return;
       if (this.mode && this.mode.type === 'build') { const k = this.mode.k; if (!this.okHere(m.x, m.z)) { this.audio.play('no'); return this.toast('You cannot build there.'); } if (this.send({ c: 'build', k, x: m.x, z: m.z }) !== false && !e.shiftKey) this.mode = null; return; }
       if (this.mode && this.mode.type === 'aim') return this.fire(this.mode.n);
@@ -83,6 +86,7 @@ export class UI {
     addEventListener('keydown', (e) => {
       if (!this.s || !this.snap || e.repeat || e.ctrlKey || e.metaKey || /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) return;
       const k = e.key.toLowerCase();
+      if (!$('intro').hidden) { if (k === 'escape') $('introGo').click(); return; }
       if (k === 'escape') { if (!$('codex').hidden) return this.codex(); if (this.mode) return this.cancel(); if (this.sel) return this.select(0); return this.send({ c: 'pause' }); }
       if (!$('pause').hidden || !$('end').hidden || !$('codex').hidden) { if (k === 'tab') return; if (k === 'c' && !$('codex').hidden) this.codex(); return; }
       if (k >= '1' && k <= '6') return this.pickTower(TOWER_KEYS[k - 1]);
@@ -111,7 +115,7 @@ export class UI {
     const rd = $('ready'); rd.disabled = s.ph !== 'build' || !!me.of || !!s.om; rd.classList.toggle('wait', !!me.r);
     T('readyText', s.ph !== 'build' ? 'Wave in progress' : me.of || s.om ? 'Choose first' : me.r ? `Waiting for ${ally ? ally.n : ''}` : ally && ally.r ? `${ally.n} is ready!` : s.w ? 'Next wave' : 'Start wave 1');
     T('speed', `${meta.sp || 1}x`); $('auto').setAttribute('aria-pressed', s.au ? 'true' : 'false');
-    this.panel(s); this.coach(s); this.choice(s);
+    this.panel(s); this.coach(s); this.alarm(s); this.choice(s);
     const ob = $('oath'), call = s.p.some((p, i) => p.v && i !== this.me), mine = !!me.v; ob.style.setProperty('--f', s.oa); ob.classList.toggle('full', s.oa >= 100 && !call); ob.classList.toggle('call', call && !mine); T('oathText', call && !mine ? 'NOW' : mine ? '...' : s.oa >= 100 ? 'Oath' : s.oa + '%');
     $('twist').hidden = !s.tw; if (s.tw) T('twist', TWISTS[s.tw].name);
     const pz = meta.pz && s.ph !== 'won' && s.ph !== 'lost'; if ($('pause').hidden === !!pz) { $('pause').hidden = !pz; if (pz) { $('pauseWho').textContent = ally ? `Paused by ${meta.pz}` : 'Paused'; $('resume').focus(); } }
@@ -141,23 +145,39 @@ export class UI {
     }
     const q = $('pstats'), v = `${Math.round(st.dmg)} damage, ${(1 / st.cd).toFixed(1)} per second. ${t[9].toLocaleString('en')} dealt.${t[10] & 1 ? ' Silenced!' : t[10] & 4 ? ' Blessed.' : ''}`; if (q && q.textContent !== v) q.textContent = v;
   }
+  // One hint at a time, each tied to something on screen, and gone as soon as the player has done it.
   coach(s) {
-    const me = s.p[this.me], mine = s.t.filter((t) => t[2] === this.me), steps = [
-      [() => !mine.length, 'Pick a tower below (keys 1 to 6) and place it beside the road. Bends are the best spots.'],
-      [() => s.w === 0 && s.ph === 'build' && me.g >= 200 && mine.length < 3, 'Good. Spend the rest of your gold: another tower, or click one to upgrade it.'],
-      [() => s.w === 0, 'Press Space when you are ready for the first wave.'],
-      [() => s.ph === 'wave' && s.w === 1 && !me.c.some((c) => c > 0) && !this.castOnce, 'Right-click moves your hero. Press Q or W, then click the road to cast.'],
-      [() => s.w < 3 && !this.comboSeen && me.h !== 'knight', { witch: 'Throw oil (W), then hit it with a Fireball (Q).', storm: 'Soak the road (W), then strike it with lightning (Q).', frost: 'Water on the road? An Ice Lance (Q) turns it to ice.' }[me.h] || ''],
-    ];
-    steps.push([() => s.oa >= 100 && s.ph === 'wave' && !s.p[0].s[5], s.p.length > 1 ? 'The oath is full. Agree on a spot, then both press R.' : 'The oath is full. Point at the thickest crowd and press R.']);
+    const me = s.p[this.me], mine = s.t.filter((t) => t[2] === this.me), ids = s.t.map((t) => ({ x: t[3], z: t[4] })), building = this.mode && this.mode.type === 'build', early = s.w < 2 || (s.w === 2 && s.ph === 'wave');
     if (me.c.some((c) => c > 0)) this.castOnce = true;
-    const st = this.tip === 9 || this.set.tips === false ? null : steps.find(([f]) => f()); const el = $('tip'), tx = st ? st[1] : ''; el.hidden = !tx || !!(this.meta && this.meta.pz); if (tx && el.firstElementChild.textContent !== tx) el.firstElementChild.textContent = tx;
+    const steps = [
+      [() => s.w < 3 && !mine.length && !building, 'Towers stop the enemies for you. Pick one of these.', '#cards'],
+      [() => s.w < 3 && !mine.length, 'Click one of the marked spots beside the road. The circle shows how far the tower shoots.', '', () => SPOTS.filter(([x, z]) => canBuild(x, z, ids)).slice(0, 4)],
+      [() => s.w === 0 && s.ph === 'build' && me.g >= 200 && mine.length < 3, 'Good. It shoots by itself. Spend the rest of your gold: another tower, or click one to upgrade it.', '#cards'],
+      [() => s.w < 2 && !this.walked, 'This is your hero. Right-click next to the road to send it there.', '#portrait', () => [[me.x, me.z]]],
+      [() => s.w === 0, 'Press Space when you are ready. The enemies come out of the purple portal.', '#ready'],
+      [() => early && s.ph === 'wave' && !this.struck, 'Your hero attacks by itself when enemies are inside its circle, even while walking. Bring it closer.', '#portrait'],
+      [() => s.ph === 'wave' && early && !this.castOnce, 'Skills are yours to aim. Press Q or W, then click the enemies.', '#skills'],
+      [() => s.w < 3 && !this.comboSeen && me.h !== 'knight', { witch: 'Throw oil (W), then hit it with a Fireball (Q).', storm: 'Soak the road (W), then strike it with lightning (Q).', frost: 'Water on the road? An Ice Lance (Q) turns it to ice.' }[me.h] || '', '#skills'],
+      [() => s.oa >= 100 && s.ph === 'wave' && !s.p[0].s[5], s.p.length > 1 ? 'The oath is full. Agree on a spot, then both press R.' : 'The oath is full. Point at the thickest crowd and press R.', '#oath'],
+    ];
+    const st = this.tip === 9 || s.ph === 'won' || s.ph === 'lost' || me.of || s.om || (this.meta && this.meta.pz) ? null : steps.find(([f]) => f()), el = $('tip'), tx = st ? st[1] : ''; el.hidden = !tx;
+    if (tx && el.firstElementChild.textContent !== tx) el.firstElementChild.textContent = tx;
+    const at = st ? st[2] : ''; if (at !== this.pointed) { if (this.pointed) document.querySelector(this.pointed).classList.remove('look'); if (at) document.querySelector(at).classList.add('look'); this.pointed = at; }
+    this.marks = st && st[3] ? st[3]() : [];
+  }
+  // A boss that gets through ends the battle, so say it while there is still time.
+  alarm(s) {
+    const b = s.e.find((e) => ENEMIES[ENEMY_KEYS[e[1]]].boss && e[2] > PATH_LEN * 0.75), k = b ? b[0] : 0; if (k && k !== this.alarmed) { this.alarmed = k; this.banner('Stop it now!', `${ENEMIES[ENEMY_KEYS[b[1]]].name} is close to the shrine`); this.audio.play('bell'); }
+    $('shrine').classList.toggle('danger', !!k);
   }
   event(e) {
     const [k, ...a] = e, s = this.snap; if (!s) return;
-    if (k === 'wave') { const w = WAVES[a[0] - 1], b = w.find((g) => ENEMIES[g[0]].boss); this.banner(`Wave ${a[0]}`, b ? ENEMIES[b[0]].name : ''); this.audio.play(b ? 'bell' : 'wave'); this.audio.boss = !!b; this.audio.battle = true; }
+    if (k === 'wave') { const w = WAVES[a[0] - 1], b = w.find((g) => ENEMIES[g[0]].boss); this.banner(`Wave ${a[0]}`, b ? `${ENEMIES[b[0]].name}. If it reaches the shrine, you lose.` : ''); this.audio.play(b ? 'bell' : 'wave'); this.audio.boss = !!b; this.audio.battle = true; }
     if (k === 'clear') { this.audio.play('clear'); this.audio.battle = false; this.toast(`Wave cleared. +${a[1]} gold`); }
     if (k === 'combo') this.comboSeen = true;
+    if (k === 'zap' && a[0] === this.me && !this.struck) { this.struck = true; if (s.w < 3 && this.tip !== 9) this.float(s.p[this.me].x, s.p[this.me].z, 'Attacks by itself', '#ffe08a', true); }
+    if (k === 'wave' && s.tw === 'fog') for (const t of s.t) this.float(t[3], t[4], 'Range -20%', '#ff9a8a');
+    if (k === 'breach') this.fell = ENEMIES[a[0]].name; if (k === 'retry') this.fell = '';
     if (k === 'won' || k === 'lost') { this.audio.battle = false; this.audio.play(k); } if (k === 'retry') { this.banner('Once more', 'The wave begins again when you are ready'); }
     if (k === 'vow' && a[0] !== this.me) { this.banner('Press R!', `${s.p[a[0]].n} calls the oath`); }
     if (k === 'vow' && a[0] === this.me) this.toast(`You call the oath. ${s.p[1 - this.me].n} must press R.`);
@@ -182,20 +202,24 @@ export class UI {
     const w = this.world, m = this.mouse, md = this.mode, me = this.snap.p[this.me];
     this.snap.p.forEach((p, i) => { const el = (this.names ||= [])[i] || (this.names[i] = $('names').appendChild(h('div', { class: 'name' }))); if (this.snap.p.length < 2) { el.hidden = true; return; } el.hidden = false; if (el.textContent !== p.n) el.textContent = p.n; el.style.color = PLAYER_COLORS[i]; const q = w.heroes[i]; if (q) { const c = w.project(q.x, 2.25, q.z); el.style.transform = `translate(${c[0]}px,${c[1]}px) translate(-50%,-50%)`; } });
     if (md && md.type === 'build' && m.in) { if (me.g < this.cost(md.k)) this.mode = null; w.showGhost(md.k, m.x, m.z, this.okHere(m.x, m.z)); }
-    else { w.showGhost(null); const t = this.tower(); if (t) w.showRange({ x: t[3], z: t[4] }, towerStats(TOWER_KEYS[t[1]], t[5], t[6]).range * (this.snap.tw === 'fog' ? 0.8 : 1)); }
+    else { w.showGhost(null); const t = this.tower(); if (t) w.showRange({ x: t[3], z: t[4] }, towerStats(TOWER_KEYS[t[1]], t[5], t[6]).range, true); }
+    this.reachT = Math.max(0, (this.reachT || 0) - dt); const learning = this.tip !== 9 && (this.snap.w < 2 || (this.snap.w === 2 && this.snap.ph === 'wave')); w.showReach(learning || this.reachT > 0 ? w.heroes[this.me] : null, HEROES[me.h].attack.range + 0.3, PLAYER_COLORS[this.me]);
+    if ((this.markT = (this.markT || 0) - dt) < 0) { this.markT = 0.7; for (const [x, z] of this.marks || []) { w.fx.ring(x, z, 1.4, '#ffe08a', 0.75); for (let i = 0; i < 9; i++) w.fx.p(x, i * 0.28, z, 0, 0.5, 0, { life: 0.9, size: 0.34, c: [1.7, 1.3, 0.5], add: 1, a: 0.8 }); } }
     if (md && md.type === 'aim' && m.in) { let { x, z } = m; const d = Math.hypot(x - me.x, z - me.z); if (d > CAST_RANGE) { x = me.x + ((x - me.x) / d) * CAST_RANGE; z = me.z + ((z - me.z) / d) * CAST_RANGE; } w.showAim(true, x, z, HEROES[me.h].skills[md.n].r, HEROES[me.h].color); if (!(md.type === 'build')) w.showRange(me, CAST_RANGE); } else w.showAim(false);
     w.canvas.style.cursor = md ? 'crosshair' : 'default';
   }
   codex() { const c = $('codex'); c.hidden = !c.hidden; if (!c.hidden) c.querySelector('button').focus(); }
   end() {
     const s = this.snap; if (!s) return; const won = s.ph === 'won';
-    $('endTitle').textContent = won ? 'The shrine stands' : 'The shrine has fallen'; $('endText').textContent = won ? `You held all ${WAVES.length} waves with ${s.l} of ${s.ml} shrine health left.` : `You reached wave ${s.w} of ${WAVES.length}.`;
+    $('endTitle').textContent = won ? 'The shrine stands' : 'The shrine has fallen'; $('endText').textContent = won ? `You held all ${WAVES.length} waves with ${s.l} of ${s.ml} shrine health left.` : this.fell ? `${this.fell} reached the shrine in wave ${s.w} of ${WAVES.length}.` : `You reached wave ${s.w} of ${WAVES.length}.`;
     const rows = [['Damage dealt', 0], ['Enemies slain', 1], ['Combos', 2], ...(s.p.length > 1 ? [['Oathbond combos', 3], ['Gold gifted', 4]] : []), ['Joint spells', 5]];
     const left = s.rt; if (!won) $('endText').textContent += left < 0 ? '' : left ? ` ${left === 1 ? 'One retry' : left + ' retries'} left.` : ` ${DIFFICULTY[s.df].name} has no retries${DIFFICULTY[s.df].retries ? ' left' : ''}.`;
     const tb = h('table', {}, h('tr', {}, h('td', {}), ...s.p.map((p, i) => { const c = h('th', {}, p.n); c.style.color = PLAYER_COLORS[i]; return c; })), ...rows.map(([n, i]) => h('tr', {}, h('td', {}, n), ...s.p.map((p) => h('td', {}, p.s[i].toLocaleString('en')))))); $('stats').replaceChildren(tb); $('retry').hidden = won || s.rt === 0; $('end').hidden = false; (won || s.rt === 0 ? $('again') : $('retry')).focus();
   }
 }
 export function fillCodex(pics) {
+  const card = (src, a, b) => h('li', {}, h('img', { src, alt: '' }), h('b', {}, a), h('p', {}, b));
+  $('introCards').replaceChildren(card(pics.enemy.husk, 'Enemies walk the road', 'They come from the portal. Each one that reaches the shrine hurts it.'), card(pics.tower.arrow, 'Towers shoot by themselves', 'Buy them with gold and place them beside the road. Defeated enemies give more gold.'), card(pics.hero.knight, 'Your hero does too', 'Right-click to walk it close to the enemies. It keeps attacking on the way. You only aim its skills: Q, W and E.'));
   $('pacts').replaceChildren(...Object.entries(PACTS).filter(([k]) => k !== 'solo').map(([k, p]) => h('li', {}, h('b', {}, p.name), h('p', {}, `${k.split('+').map((q) => HEROES[q].name).join(' and ')}. ${p.text}`))));
   const P = (k) => k;
   $('combos').replaceChildren(...COMBOS.map(([a, b, c, t]) => h('li', {}, h('span', { class: 'el ' + P(a.toLowerCase()) }, a), h('em', {}, '+'), h('span', { class: 'el ' + b.toLowerCase() }, b), h('em', {}, '='), h('b', {}, c), h('p', {}, t))));

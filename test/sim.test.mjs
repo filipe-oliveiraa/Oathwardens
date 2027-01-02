@@ -18,8 +18,8 @@ test('a fast enemy keeps its travel time through corners', () => {
 });
 test('path samples are evenly spaced', () => { for (let i = 1; i < PATH.length; i++) assert.ok(Math.abs(Math.hypot(PATH[i][0] - PATH[i - 1][0], PATH[i][1] - PATH[i - 1][1]) - 0.25) < 0.02); });
 test('a wounded enemy costs fewer lives when it leaks', () => {
-  const leak = (hurt) => { const s = mk(1), e = foe(s, 'bell', PATH_LEN - 1); e.hp *= hurt; e.pa *= hurt; while (s.s.enemies.length) s.enemies(TICK); return 150 - s.s.lives; };
-  assert.equal(leak(1), ENEMIES.bell.leak); assert.equal(leak(0.2), ENEMIES.bell.leak * 0.2); assert.equal(leak(0.0001), 1);
+  const leak = (hurt) => { const s = mk(1), e = foe(s, 'ogre', PATH_LEN - 1); e.hp *= hurt; e.pa *= hurt; e.ma *= hurt; while (s.s.enemies.length) s.enemies(TICK); return 150 - s.s.lives; };
+  assert.equal(leak(1), ENEMIES.ogre.leak); assert.equal(leak(0.2), Math.ceil(ENEMIES.ogre.leak * 0.2)); assert.equal(leak(0.0001), 1);
 });
 test('difficulty changes lives, prices and speed, not health', () => {
   const far = {}; for (const d in DIFFICULTY) { const s = mk(1, { difficulty: d }), e = foe(s, 'husk', 5); assert.ok(Math.abs(e.max - ENEMIES.husk.hp * MAP_HP) < 1e-9); s.enemies(1); far[d] = e.d; }
@@ -55,6 +55,13 @@ test('every perk runs without a fault and the hero ones change something', () =>
     const fight = (perks) => { const s = new Sim({ players: [{ name: 'A', hero: h }], seed: 4 }); s.s.players[0].perks = perks; s.s.wave = 6; s.s.phase = 'wave'; s.s.spawns = [{ t: 1e9, k: 'husk' }]; const p = s.s.players[0]; for (let i = 0; i < 8; i++) { const e = s.spawn('ogre', 34 - i * 1.2); e.ma = 40; e.max = 40000; e.hp = i % 2 ? 40000 : 19000; } const q = at(33); Object.assign(p, { x: q.x, z: q.z + 1.5, tx: q.x, tz: q.z + 1.5 }); s.s.towers = []; s.s.players[0].gold = 1e5; let best = null; for (let x = -19; x < 19; x += 0.5) for (let z = -10; z < 10; z += 0.5) { const d = Math.hypot(x - q.x, z - q.z); if (canBuild(x, z, []) && (!best || d < best.d)) best = { x, z, d }; } assert.ok(s.cmd(0, { c: 'build', k: 'arrow', x: best.x, z: best.z })); for (let i = 0; i < 1320; i++) { if (i % 30 === 0 && s.s.enemies[0]) s.cmd(0, { c: 'move', x: s.s.enemies[0].x, z: s.s.enemies[0].z }); if (i % 30 === 0) for (const n of [1, 0, 2]) { const e = s.s.enemies[0]; if (e) s.cmd(0, { c: 'cast', s: n, x: e.x, z: e.z }); } s.step(); } return JSON.stringify([s.s.enemies.map((e) => [e.hp, e.d]), p.dmg, p.gold]); };
     const plain = fight([]); for (const k in PERKS) if (PERKS[k].hero === h) assert.notEqual(fight([k]), plain, k); fight(Object.keys(PERKS).filter((k) => !PERKS[k].hero || PERKS[k].hero === h));
   }
+});
+test('a boss that reaches the shrine ends the battle, however weak it is', () => {
+  for (const k of ['bell', 'king']) { const s = mk(1, { difficulty: 'story' }), e = foe(s, k, PATH_LEN - 1); s.s.phase = 'wave'; e.hp = 1; e.pa = e.ma = 0; run(s, 5); assert.equal(s.s.phase, 'lost', k); }
+});
+test('a new wave readies the first two skills, not the ultimate', () => { const s = mk(1), p = s.s.players[0]; p.cd = [5, 9, 40]; s.startWave(); assert.deepEqual(p.cd, [0, 0, 40]); });
+test('a hero attacks while walking', () => {
+  for (const h in HEROES) { const s = new Sim({ players: [{ name: 'A', hero: h }] }), p = s.s.players[0], q = at(30); s.s.phase = 'wave'; s.s.spawns = [{ t: 1e9, k: 'husk' }]; foe(s, 'ogre', 30); Object.assign(p, { x: q.x - 3, z: q.z }); s.cmd(0, { c: 'move', x: q.x + 9, z: q.z }); let hits = 0; for (let i = 0; i < 12; i++) { const was = p.x; s.step(); if (p.x !== was) hits += s.drain().filter((e) => e[0] === 'zap').length; } assert.ok(hits > 0, h); }
 });
 test('players must agree on a twist, and it changes the wave', () => {
   const s = mk(2); clear(s, TWIST_WAVES[0] - 1); s.s.players.forEach((p) => (p.offer = null)); const o = s.s.omen; assert.ok(!TWISTS[o.opts[0]].hard && TWISTS[o.opts[1]].hard);
